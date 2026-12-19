@@ -1,19 +1,27 @@
 /**
  * protocol.js — Brother PT-E560BTVP Raster Command Protocol
  *
- * Command sequence verified against libptouch (ptouch-print) source:
- *   https://git.familie-radermacher.ch/linux/ptouch-print.git
+ * Sources:
+ *   [1] Brother Raster Command Reference PT-E310BT / E510 / E560BT
+ *       https://download.brother.com/welcome/docp100901/cv_pte3e5_eng_raster_100.pdf
+ *   [2] libptouch  https://git.familie-radermacher.ch/linux/ptouch-print.git
+ *   [3] teip, tested on a PT-E560BT (but see buildAutoCutOff)
+ *       https://github.com/petrepa/teip/blob/main/docs/PROTOCOL.md
  *
- * PT-E560BT device flags: FLAG_P700_INIT | FLAG_USE_INFO_CMD | FLAG_D460BT_MAGIC
- *
- * Per-copy sequence:
+ * Per-label sequence:
  *   1. 100×0x00 + ESC @       (invalidation + reset, once per job)
- *   2. ESC i a 0x01           (raster mode, FLAG_P700_INIT)
- *   3. ESC i z …              (info command, FLAG_USE_INFO_CMD, n9=0x02 for D460BT)
- *   4. ESC i d 01 00 4D 00    (D460BT magic, FLAG_D460BT_MAGIC — n3 MUST be 0x4D)
- *   5. ESC i K 0x00           (chain signal, only if chaining)
- *   6. G + len + data …       (raster lines, always 16 bytes each)
- *   7. 0x1A                   (eject/finalize, always for D460BT)
+ *   2. ESC i a 0x01           (raster mode)
+ *   3. ESC i z …              (print information, n9=0x02 on every label)
+ *   4. ESC i M 0x00           (auto cut off, so labels are not cut apart)
+ *   5. ESC i d n1 n2          (margin)
+ *   6. M 0x00                 (no compression)
+ *   7. ESC i K n              (bit 2: half cut, bit 3: feed + cut afterwards)
+ *   8. G + len + data …       (raster lines, always 16 bytes each)
+ *   9. 0x1A                   (print, always for this family)
+ *
+ * [1] documents 0x0C and n9=0/1 for all labels but the last, but according to
+ * [2] and [3] the PT-E560BT needs 0x1A and n9=2 on every label; joining labels
+ * is controlled by bit 3 of ESC i K alone.
  *
  * Canvas rasterization:
  *   canvas.width  = label length in dots (number of raster lines)
@@ -24,6 +32,9 @@
 
 /** Native print resolution in dots-per-inch */
 export const PRINT_DPI = 180;
+
+/** Blank margin before and after each label: 2 mm, the documented minimum */
+export const MARGIN_DOTS = 14;
 
 /**
  * Tape configurations keyed by width in mm.
@@ -90,50 +101,40 @@ export function buildMediaCommand(tapeMm, rasterLines) {
 }
 
 /**
- * ESC i K — chain command (D460BT-style).
+ * ESC i K — advanced mode settings.
  *
- * 0x00 = chain mode: feed only, no cut (ptouch_send_d460bt_chain in libptouch).
- * ESC i K 0x08 is NOT used for half-cut on the PT-E560BT.
+ * @param {boolean} halfCut - bit 2: cut the tape but not its backing
+ * @param {boolean} feedAndCut - bit 3 ("no chain printing"): feed and fully
+ *   cut after this label; false keeps it joined to the next one
  */
-export function buildCutCommand() {
-  return new Uint8Array([0x1b, 0x69, 0x4b, 0x00]);
+export function buildAdvancedMode(halfCut, feedAndCut) {
+  const flags = (halfCut ? 0x04 : 0) | (feedAndCut ? 0x08 : 0);
+  return new Uint8Array([0x1b, 0x69, 0x4b, flags]);
 }
 
 /**
- * ESC i M — print-mode command.
+ * ESC i M 0x00 — turn auto cut off.
  *
- * bit 6 (0x40): pre-cut / half-cut mark before printing (ptouch_send_precut_cmd in libptouch)
- * 0x00: normal mode (no pre-cut)
- *
- * @param {boolean} precut - true → send 0x40 (half-cut mark); false → send 0x00
+ * Auto cut (bit 6) fully cuts the labels of a job apart, even with half cut on
+ * (confirmed on a PT-E560BT). Without it the job stays one strip, and ESC i K
+ * alone controls the half cuts and the final full cut.
  */
-export function buildModeCommand(precut = false) {
-  return new Uint8Array([0x1b, 0x69, 0x4d, precut ? 0x40 : 0x00]);
+export function buildAutoCutOff() {
+  return new Uint8Array([0x1b, 0x69, 0x4d, 0x00]);
 }
 
-/** ESC i A 0x00 — disable raster-data compression */
-export function buildCompressionCommand() {
-  return new Uint8Array([0x1b, 0x69, 0x41, 0x00]);
+/** M 0x00 — disable raster-data compression */
+export function buildNoCompression() {
+  return new Uint8Array([0x4d, 0x00]);
 }
 
 /**
- * ESC i d — margin (feed) before printing (in dots).
+ * ESC i d — blank margin before and after the label (in dots).
  *
- * @param {number} dots - feed amount; 0 for no extra margin
+ * @param {number} dots
  */
-export function buildMarginCommand(dots = 0) {
+export function buildMarginCommand(dots) {
   return new Uint8Array([0x1b, 0x69, 0x64, dots & 0xff, (dots >> 8) & 0xff]);
-}
-
-/**
- * D460BT magic command — ESC i d 01 00 4D 00 (7 bytes).
- *
- * Required for PT-E560BT (FLAG_D460BT_MAGIC). Must be sent after the
- * info command and before raster data. The byte at position 6 (0x4D)
- * MUST be 0x4D or the print is corrupted (verified in libptouch source).
- */
-export function buildD460btMagic() {
-  return new Uint8Array([0x1b, 0x69, 0x64, 0x01, 0x00, 0x4d, 0x00]);
 }
 
 /**
@@ -155,12 +156,7 @@ export function buildEmptyLine() {
   return new Uint8Array([0x5a]);
 }
 
-/** 0x0C — print current label (no eject, used with chain printing) */
-export function buildPrint() {
-  return new Uint8Array([0x0c]);
-}
-
-/** 0x1A — print + eject (full cut; ends a print session or series) */
+/** 0x1A — print the label; ESC i K decides whether it is cut off afterwards */
 export function buildEject() {
   return new Uint8Array([0x1a]);
 }
@@ -232,75 +228,77 @@ export function canvasToRasterLines(canvas, tapeMm) {
 
 // ─── Print-job builder ───────────────────────────────────────────────────────
 
-/**
- * Build a complete binary print-job buffer ready to send to the printer.
- *
- * The buffer contains the full handshake, per-label headers, all raster
- * lines, and the final eject (or chain-print) command.
- *
- * @param {HTMLCanvasElement} canvas  - rendered label canvas
- * @param {object}  settings
- * @param {number}  settings.tapeMm  - tape width in mm (12 | 18 | 24)
- * @param {boolean} settings.halfCut - insert a half-cut between copies
- * @param {boolean} settings.chain   - keep chain mode open (no final full-cut)
- * @param {number}  settings.copies  - number of copies to print
- * @returns {Uint8Array}
- */
-export function buildPrintJob(canvas, settings) {
-  const { tapeMm = 24, halfCut = false, chain = false, copies = 1 } = settings;
-
-  const rasterLines = canvasToRasterLines(canvas, tapeMm);
-  const totalLines = rasterLines.length;
-  const parts = [];
-
-  // ── Initialisation (sent once per job) ──
-  parts.push(buildInvalidation()); // 100×0x00 + ESC @
-
-  // ── Per-copy section (rasterstart + info + magic + data + eject per copy) ──
-  for (let copy = 0; copy < copies; copy++) {
-    const isLastCopy = copy === copies - 1;
-    // Between copies: chain only when half-cut is NOT requested.
-    // Intermediate copies always use chain mode (no full cut between labels).
-    // The final copy uses chain mode only if explicitly requested.
-    const chainThisLabel = isLastCopy ? chain : true;
-
-    // 1. Switch to raster mode (FLAG_P700_INIT style)
-    parts.push(buildRasterMode()); // 1B 69 61 01
-    // 2. Print information command (FLAG_USE_INFO_CMD, n9=0x02 for D460BT)
-    parts.push(buildMediaCommand(tapeMm, totalLines));
-    // 3. D460BT magic — MUST be sent before raster data (FLAG_D460BT_MAGIC)
-    parts.push(buildD460btMagic()); // 1B 69 64 01 00 4D 00
-    // 4. Half-cut / pre-cut (ESC i M 0x40) — like ptouch_send_precut_cmd() in libptouch.
-    //    Sent BEFORE the chain command so the printer scores the tape at the cut point.
-    if (halfCut) {
-      parts.push(buildModeCommand(true)); // 1B 69 4D 40 = pre-cut / half-cut mark
-    }
-    // 5. Chain command (ESC i K 0x00) — like ptouch_send_d460bt_chain() in libptouch.
-    //    Omitting this command causes a full cut via the 0x1A eject below.
-    if (chainThisLabel) {
-      parts.push(buildCutCommand()); // 1B 69 4B 00 = chain (no full cut)
-    }
-
-    // 5. Raster data
-    for (const lineData of rasterLines) {
-      parts.push(buildRasterLine(lineData));
-    }
-
-    // 6. Finalise — PT-E560BT (FLAG_D460BT_MAGIC) always uses eject (0x1A),
-    //    chain vs single-cut is controlled by the chain signal above.
-    parts.push(buildEject()); // 1A
-  }
-
-  // ── Concatenate all command segments ──
-  const totalLength = parts.reduce((sum, p) => sum + p.length, 0);
-  const result = new Uint8Array(totalLength);
+/** Concatenate command segments into one buffer. */
+function concatBytes(parts) {
+  const result = new Uint8Array(parts.reduce((sum, p) => sum + p.length, 0));
   let offset = 0;
   for (const part of parts) {
     result.set(part, offset);
     offset += part.length;
   }
-
   return result;
+}
+
+/**
+ * Build one continuous print job for a series of (different) labels.
+ *
+ * Yields one buffer per printed label so the caller can report progress or
+ * stop between labels. Only the first buffer carries the initialisation, so
+ * the buffers must be sent in order.
+ *
+ * Labels within the series are never fully cut apart: they are separated by
+ * a half-cut, or not at all when `halfCut` is off.
+ *
+ * @param {{ canvas: HTMLCanvasElement, copies: number }[]} labels
+ * @param {object}  settings
+ * @param {number}  settings.tapeMm  - tape width in mm (12 | 18 | 24)
+ * @param {boolean} settings.halfCut - insert a half-cut between labels
+ * @param {boolean} settings.chain   - keep chain mode open (no final full-cut)
+ * @returns {Generator<Uint8Array>}
+ */
+export function* buildSeries(labels, settings) {
+  const { tapeMm = 24, halfCut = false, chain = false } = settings;
+  const total = labels.reduce((sum, l) => sum + l.copies, 0);
+  let printed = 0;
+
+  for (const { canvas, copies } of labels) {
+    const rasterLines = canvasToRasterLines(canvas, tapeMm);
+
+    for (let copy = 0; copy < copies; copy++) {
+      const isFirst = printed === 0;
+      const isLast = ++printed === total;
+      const parts = [];
+
+      // Initialisation (sent once per job): 100×0x00 + ESC @
+      if (isFirst) parts.push(buildInvalidation());
+
+      parts.push(buildRasterMode());
+      parts.push(buildMediaCommand(tapeMm, rasterLines.length));
+      parts.push(buildAutoCutOff());
+      parts.push(buildMarginCommand(MARGIN_DOTS));
+      parts.push(buildNoCompression());
+      parts.push(buildAdvancedMode(halfCut, isLast && !chain));
+      for (const lineData of rasterLines) {
+        parts.push(buildRasterLine(lineData));
+      }
+      parts.push(buildEject());
+
+      yield concatBytes(parts);
+    }
+  }
+}
+
+/**
+ * Build a complete binary print-job buffer ready to send to the printer.
+ *
+ * @param {HTMLCanvasElement} canvas  - rendered label canvas
+ * @param {object}  settings          - see buildSeries(), plus:
+ * @param {number}  settings.copies   - number of copies to print
+ * @returns {Uint8Array}
+ */
+export function buildPrintJob(canvas, settings) {
+  const { copies = 1 } = settings;
+  return concatBytes([...buildSeries([{ canvas, copies }], settings)]);
 }
 
 /**
@@ -441,8 +439,8 @@ export function parseStatusResponse(bytes) {
  * Build a minimal blank print job that performs feed + full cut without
  * printing anything.
  *
- * Sequence: reset → raster mode → media (0 raster lines) → D460BT magic
- * → 0x1A (eject/cut).  No ESC i K is sent, so the printer does a full cut.
+ * Sequence: reset → raster mode → media (1 blank line) → margin →
+ * 0x1A (eject/cut).  No ESC i K is sent, so the printer does a full cut.
  *
  * Can be used both to finalise a chain-print series and to do a standalone
  * cut at any time.  The tape-width parameter is needed for the media command;
@@ -456,17 +454,11 @@ export function buildCutJob(tapeMm = 24) {
     buildInvalidation(), // 100×0x00 + ESC @ — reset state
     buildRasterMode(), // 1B 69 61 01
     buildMediaCommand(tapeMm, 1), // 1 blank raster line — printer must see data before eject
-    buildD460btMagic(), // 1B 69 64 01 00 4D 00
+    buildMarginCommand(1),
+    buildNoCompression(),
     // no ESC i K → full cut (device default)
     buildEmptyLine(), // Z — one blank dot-line (≈ 0.14 mm tape advance)
     buildEject(), // 0x1A — feed + cut
   ];
-  const total = parts.reduce((s, p) => s + p.length, 0);
-  const buf = new Uint8Array(total);
-  let off = 0;
-  for (const p of parts) {
-    buf.set(p, off);
-    off += p.length;
-  }
-  return buf;
+  return concatBytes(parts);
 }
