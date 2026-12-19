@@ -122,6 +122,19 @@
   <!-- ─── Main ───────────────────────────────────────────────────── -->
   <main class="max-w-3xl mx-auto px-4 py-6 space-y-5">
 
+    <!-- Mode switch -->
+    <div class="grid grid-cols-2 gap-2" role="radiogroup"
+         data-i18n-aria="mode.title" aria-label="Print mode">
+      <label class="tape-pill relative">
+        <input type="radio" name="mode" value="single" checked />
+        <span data-i18n="mode.single">Single label</span>
+      </label>
+      <label class="tape-pill relative">
+        <input type="radio" name="mode" value="batch" />
+        <span data-i18n="mode.batch">Batch list</span>
+      </label>
+    </div>
+
     <!-- Live Preview -->
     <section class="bg-zinc-900 rounded-2xl border border-zinc-800 p-4">
       <p class="text-xs font-medium text-zinc-500 uppercase tracking-widest mb-3" data-i18n="preview.title">Live Preview</p>
@@ -191,6 +204,48 @@
       </p>
     </section>
 
+    <!-- Batch list -->
+    <section id="batch-section"
+             class="hidden bg-zinc-900 rounded-2xl border border-zinc-800 p-4 space-y-3">
+      <div class="flex items-center justify-between gap-3">
+        <p class="text-xs font-medium text-zinc-500 uppercase tracking-widest" data-i18n="batch.title">Batch List</p>
+        <div class="flex gap-2">
+          <button id="batch-import" type="button" data-i18n="import.button"
+                  class="px-2.5 py-1 text-xs rounded-lg border border-zinc-700
+                       bg-zinc-800 text-zinc-400 hover:bg-zinc-700 transition-colors">
+            Import CSV / Excel
+          </button>
+          <button id="batch-clear" type="button" data-i18n="batch.clear"
+                  class="px-2.5 py-1 text-xs rounded-lg border border-zinc-700
+                       bg-zinc-800 text-zinc-400 hover:bg-zinc-700 transition-colors">
+            Clear list
+          </button>
+        </div>
+        <input id="import-file" type="file" accept=".csv,.tsv,.txt,.xlsx" class="hidden" />
+      </div>
+      <p class="text-xs text-zinc-400" data-i18n="batch.hint">
+        Type labels or paste cells from Excel. Enter = next row, Alt+Enter = line break.
+      </p>
+      <div class="overflow-auto max-h-96 rounded-lg border border-zinc-700">
+        <table class="batch-table">
+          <thead>
+            <tr>
+              <th class="w-10">#</th>
+              <th data-i18n="batch.col_text">Text</th>
+              <th class="w-2/5" data-i18n="batch.col_qr">QR code</th>
+              <th class="w-20" data-i18n="batch.col_copies">Copies</th>
+              <th class="w-9"></th>
+            </tr>
+          </thead>
+          <tbody id="batch-body"></tbody>
+        </table>
+      </div>
+      <p id="batch-summary" class="text-xs text-zinc-400 tabular-nums"></p>
+      <p id="batch-qr-warning" class="hidden text-xs text-yellow-400" data-i18n="batch.qr_off_warning"></p>
+      <p id="batch-cut-warning" class="hidden text-xs text-yellow-400" data-i18n="batch.half_cut_off_warning"></p>
+      <p id="batch-chain-warning" class="hidden text-xs text-yellow-400" data-i18n="batch.chain_warning"></p>
+    </section>
+
     <!-- Design + Settings grid -->
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
 
@@ -199,7 +254,7 @@
         <p class="text-xs font-medium text-zinc-500 uppercase tracking-widest" data-i18n="label.title">Label Content</p>
 
         <!-- Text input -->
-        <div class="space-y-1">
+        <div class="single-only space-y-1">
           <label for="label-text" class="text-xs text-zinc-400" data-i18n="label.text">Text</label>
           <textarea id="label-text"
                     class="w-full bg-zinc-800 border border-zinc-700 rounded-lg
@@ -276,7 +331,7 @@
                  type="text"
                  data-i18n-placeholder="label.qr_placeholder"
                  placeholder="URL or text for QR code…"
-                 class="w-full bg-zinc-800 border border-zinc-700 rounded-lg
+                 class="single-only w-full bg-zinc-800 border border-zinc-700 rounded-lg
                         px-3 py-2 text-sm text-zinc-100 font-mono
                         placeholder-zinc-600
                         focus:outline-none focus:ring-2 focus:ring-blue-500
@@ -338,8 +393,8 @@
         <!-- Chain printing toggle -->
         <div class="flex items-start justify-between gap-3">
           <div>
-            <p class="text-sm text-zinc-300 leading-tight" data-i18n="tape.chain_print">Chain Printing</p>
-            <p class="text-xs text-zinc-600 mt-0.5" data-i18n="tape.chain_print_desc">Minimise tape waste between copies</p>
+            <p class="text-sm text-zinc-300 leading-tight" data-i18n="tape.chain_print">Keep Last Label in Printer</p>
+            <p class="text-xs text-zinc-600 mt-0.5" data-i18n="tape.chain_print_desc">Chain printing: no feed or cut at the end; the last label comes out with the next job or Cut</p>
           </div>
           <label class="flex items-center gap-0 mt-0.5 shrink-0">
             <input id="chain-print" type="checkbox" class="toggle-input sr-only" />
@@ -348,7 +403,7 @@
         </div>
 
         <!-- Copies -->
-        <div class="space-y-1">
+        <div class="single-only space-y-1">
           <p class="text-xs text-zinc-400" data-i18n="tape.copies">Copies</p>
           <div class="flex items-center gap-2">
             <button id="copies-dec"
@@ -384,6 +439,14 @@
                        focus-visible:outline-blue-400">
           🖨 Print Label
         </button>
+        <button id="stop-btn" type="button"
+                data-i18n="print.stop_btn"
+                class="hidden py-3 px-5 rounded-xl font-medium text-sm text-white
+                       bg-red-600 hover:bg-red-700 disabled:opacity-40
+                       disabled:cursor-not-allowed transition-all
+                       focus-visible:outline-2 focus-visible:outline-red-400">
+          ■ Stop
+        </button>
         <button id="cut-btn" disabled
                 data-i18n="print.cut_btn"
                 data-i18n-title="print.cut_title"
@@ -410,6 +473,71 @@
      aria-label="App version">
     <span id="app-version-mobile"></span>
   </p>
+
+  <!-- ─── Import dialog ──────────────────────────────────────────── -->
+  <dialog id="import-dialog" aria-labelledby="import-title"
+          class="m-auto w-[min(40rem,calc(100vw-2rem))] rounded-2xl border border-zinc-700
+                 bg-zinc-900 text-zinc-100 p-5 space-y-4 backdrop:bg-black/60">
+    <h2 id="import-title" class="text-base font-semibold" data-i18n="import.title">Import labels</h2>
+
+    <label id="import-sheet-row" class="block space-y-1">
+      <span class="text-xs text-zinc-400" data-i18n="import.sheet">Sheet</span>
+      <select id="import-sheet" class="import-select"></select>
+    </label>
+
+    <p class="text-xs text-zinc-400" data-i18n="import.columns_hint">Choose which column of the file to use for each field.</p>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <label class="block space-y-1">
+        <span class="text-xs text-zinc-400" data-i18n="batch.col_text">Text</span>
+        <select id="import-text" class="import-select"></select>
+      </label>
+      <label class="block space-y-1">
+        <span class="text-xs text-zinc-400" data-i18n="batch.col_qr">QR code</span>
+        <select id="import-qr" class="import-select"></select>
+      </label>
+      <label class="block space-y-1">
+        <span class="text-xs text-zinc-400" data-i18n="batch.col_copies">Copies</span>
+        <select id="import-copies" class="import-select"></select>
+      </label>
+    </div>
+
+    <label class="flex items-center gap-2 text-sm text-zinc-300">
+      <input id="import-header" type="checkbox" class="accent-blue-500" />
+      <span data-i18n="import.header">First row contains column names</span>
+    </label>
+
+    <div class="overflow-x-auto rounded-lg border border-zinc-700">
+      <table class="batch-table">
+        <thead>
+          <tr>
+            <th data-i18n="batch.col_text">Text</th>
+            <th data-i18n="batch.col_qr">QR code</th>
+            <th class="w-20" data-i18n="batch.col_copies">Copies</th>
+          </tr>
+        </thead>
+        <tbody id="import-preview"></tbody>
+      </table>
+    </div>
+
+    <label id="import-replace-row" class="flex items-center gap-2 text-sm text-zinc-300">
+      <input id="import-replace" type="checkbox" class="accent-blue-500" />
+      <span data-i18n="import.replace">Replace the current list instead of adding to it</span>
+    </label>
+
+    <div class="flex justify-end gap-3">
+      <button id="import-cancel" type="button" data-i18n="import.cancel"
+              class="py-2 px-4 rounded-lg text-sm text-zinc-300 bg-zinc-800
+                     hover:bg-zinc-700 border border-zinc-700 transition-colors">
+        Cancel
+      </button>
+      <button id="import-ok" type="button"
+              class="py-2 px-4 rounded-lg text-sm font-medium text-white bg-blue-600
+                     hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed
+                     transition-colors">
+        Import
+      </button>
+    </div>
+  </dialog>
 
   <!-- Hidden render canvas (used for rasterization, never shown) -->
   <canvas id="render-canvas" class="hidden" aria-hidden="true"></canvas>

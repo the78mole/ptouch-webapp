@@ -11,6 +11,11 @@
     "connected": "Connected",
     "reconnecting": "Reconnecting\u2026"
   },
+  "mode": {
+    "title": "Print mode",
+    "single": "Single label",
+    "batch": "Batch list"
+  },
   "preview": {
     "title": "Live Preview"
   },
@@ -34,6 +39,35 @@
     "qr_ec": "Error Correction",
     "qr_placeholder": "URL or text for QR code\u2026"
   },
+  "batch": {
+    "title": "Batch List",
+    "clear": "Clear list",
+    "clear_confirm": "Delete all rows from the list?",
+    "hint": "Type labels or paste cells from Excel. Enter = next row, Alt+Enter = line break. Font, tape and cut settings below apply to all labels.",
+    "col_text": "Text",
+    "col_qr": "QR code",
+    "col_copies": "Copies",
+    "delete_row": "Delete row",
+    "summary": "Labels: {{count}} \u00b7 approx. {{length}} mm of tape",
+    "qr_off_warning": "QR code position is set to Off, so the QR code column will not be printed.",
+    "half_cut_off_warning": "Half-cut is off: the labels will come out as one strip without cuts between them.",
+    "qr_error": "Row {{row}}: QR code cannot be created ({{msg}})",
+    "chain_warning": "\"Keep Last Label in Printer\" is on: the last label will stay inside until the next print or Cut."
+  },
+  "import": {
+    "button": "Import CSV / Excel",
+    "title": "Import labels",
+    "sheet": "Sheet",
+    "columns_hint": "Choose which column of the file to use for each field.",
+    "no_column": "\u2014 none \u2014",
+    "header": "First row contains column names",
+    "replace": "Replace the current list instead of adding to it",
+    "cancel": "Cancel",
+    "ok": "Import ({{count}})",
+    "empty": "the file contains no data",
+    "old_xls": "old .xls files are not supported, save the file as .xlsx or .csv",
+    "error": "Import failed: {{msg}}"
+  },
   "tape": {
     "title": "Tape & Print",
     "width": "Tape Width",
@@ -42,8 +76,8 @@
     "query_title": "Read tape & media info from printer",
     "half_cut": "Half-Cut Between Labels",
     "half_cut_desc": "Partial cut for easy tear-off",
-    "chain_print": "Chain Printing",
-    "chain_print_desc": "Minimise tape waste between copies",
+    "chain_print": "Keep Last Label in Printer",
+    "chain_print_desc": "Chain printing: no feed or cut at the end; the last label comes out with the next job or Cut",
     "copies": "Copies",
     "copies_dec_aria": "Decrease copies",
     "copies_inc_aria": "Increase copies"
@@ -53,7 +87,10 @@
     "printing": "\u23f3 Printing\u2026",
     "cut_btn": "\u2702 Cut",
     "cut_title": "Feed and cut tape (no printing)",
-    "web_serial_hint": "Web Serial requires <strong class=\"text-zinc-500\">HTTPS</strong> or <code class=\"text-zinc-500\">localhost</code> and Chrome / Edge / Opera."
+    "web_serial_hint": "Web Serial requires <strong class=\"text-zinc-500\">HTTPS</strong> or <code class=\"text-zinc-500\">localhost</code> and Chrome / Edge / Opera.",
+    "print_batch_btn": "\ud83d\udda8 Print batch ({{count}})",
+    "progress": "\u23f3 Sending {{current}} / {{total}}\u2026",
+    "stop_btn": "\u25a0 Stop"
   },
   "log": {
     "title": "Debug Log",
@@ -67,6 +104,8 @@
     "cut_error": "Cut error: {{msg}}",
     "invalid_status": "Invalid status response",
     "query_error": "Query error: {{msg}}",
-    "connection_failed": "Connection failed: {{msg}}"
+    "connection_failed": "Connection failed: {{msg}}",
+    "batch_sent": "Batch sent: {{count}} labels \u2713",
+    "batch_stopped": "Stopped after {{sent}} of {{total}} labels"
   }
 }

@@ -8,14 +8,19 @@
 import "./style.css";
 import QRCode from "qrcode";
 import { SerialManager } from "./serial.js";
+import { BatchGrid, clampCopies } from "./batch.js";
+import { readSheets } from "./import.js";
+import { openImportDialog } from "./importDialog.js";
 import { t, getLocale, setLocale, applyTranslations } from "./i18n.js";
 import {
   buildPrintJob,
+  buildSeries,
   buildStatusRequest,
   parseStatusResponse,
   buildCutJob,
   TAPE_CONFIG,
   PRINT_DPI,
+  MARGIN_DOTS,
 } from "./protocol.js";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -117,6 +122,9 @@ const copiesInput = /** @type {HTMLInputElement}   */ (
 const printBtn = /** @type {HTMLButtonElement}  */ (
   document.getElementById("print-btn")
 );
+const stopBtn = /** @type {HTMLButtonElement}  */ (
+  document.getElementById("stop-btn")
+);
 const cutBtn = /** @type {HTMLButtonElement}  */ (
   document.getElementById("cut-btn")
 );
@@ -135,6 +143,25 @@ const qrPosPills = /** @type {NodeListOf<HTMLInputElement>} */ (
 );
 const qrEcPills = /** @type {NodeListOf<HTMLInputElement>} */ (
   document.querySelectorAll('input[name="qr-ec"]')
+);
+
+const modePills = /** @type {NodeListOf<HTMLInputElement>} */ (
+  document.querySelectorAll('input[name="mode"]')
+);
+const batchSection = /** @type {HTMLElement} */ (
+  document.getElementById("batch-section")
+);
+const batchSummary = /** @type {HTMLParagraphElement} */ (
+  document.getElementById("batch-summary")
+);
+const batchQrWarning = /** @type {HTMLParagraphElement} */ (
+  document.getElementById("batch-qr-warning")
+);
+const batchCutWarning = /** @type {HTMLParagraphElement} */ (
+  document.getElementById("batch-cut-warning")
+);
+const batchChainWarning = /** @type {HTMLParagraphElement} */ (
+  document.getElementById("batch-chain-warning")
 );
 
 const previewCanvas = /** @type {HTMLCanvasElement}  */ (
@@ -156,8 +183,8 @@ function selectedTapeMm() {
   return 24;
 }
 
-function clampCopies(n) {
-  return Math.max(1, Math.min(99, n));
+function isBatchMode() {
+  return document.querySelector('input[name="mode"]:checked').value === "batch";
 }
 
 // ─── Debug log ─────────────────────────────────────────────────────────
@@ -199,17 +226,11 @@ serial.onStatusChange = (status) => {
       connectBtn.textContent = t("header.disconnect");
       connectBtn.classList.replace("bg-blue-600", "bg-red-600");
       connectBtn.classList.replace("hover:bg-blue-700", "hover:bg-red-700");
-      printBtn.disabled = false;
-      cutBtn.disabled = false;
-      queryBtn.disabled = false;
       break;
 
     case "reconnecting":
       statusDot.className = "status-dot bg-yellow-500 animate-pulse";
       statusText.textContent = t("status.reconnecting");
-      printBtn.disabled = true;
-      cutBtn.disabled = true;
-      queryBtn.disabled = true;
       break;
 
     case "disconnected":
@@ -219,17 +240,18 @@ serial.onStatusChange = (status) => {
       connectBtn.textContent = t("header.connect");
       connectBtn.classList.replace("bg-red-600", "bg-blue-600");
       connectBtn.classList.replace("hover:bg-red-700", "hover:bg-blue-700");
-      printBtn.disabled = true;
-      cutBtn.disabled = true;
-      queryBtn.disabled = true;
       log("warn", "Disconnected");
       break;
   }
+  updateActionButtons();
 };
 
 // Re-apply dynamic text when the user switches locale.
 document.addEventListener("localechange", () => {
   serial.onStatusChange?.(_connectionStatus);
+  batchGrid.render();
+  updateBatchUi();
+  if (printing) printBtn.textContent = t("print.printing");
 });
 
 // ─── Connect / disconnect ────────────────────────────────────────────────────
@@ -262,6 +284,7 @@ connectBtn.addEventListener("click", async () => {
 let rafId = 0;
 
 function scheduleRender() {
+  updateBatchUi();
   cancelAnimationFrame(rafId);
   rafId = requestAnimationFrame(renderLabel);
 }
@@ -302,92 +325,161 @@ async function makeQrCanvas(content, size, errorCorrectionLevel = "M") {
 /** Fractional vertical (and horizontal) margin for the QR block. */
 const QR_MARGIN_FRAC = 0.075;
 
-async function renderLabel() {
-  const tapeMm = selectedTapeMm();
-  const cfg = TAPE_CONFIG[tapeMm] ?? TAPE_CONFIG[24];
-  const tapeDots = cfg.dots;
+/**
+ * @typedef {object} LabelSpec
+ * @property {string}  text
+ * @property {string}  qr       - QR content, "" for none
+ * @property {string}  qrPos    - 'off' | 'left' | 'right'
+ * @property {string}  qrEc     - 'L' | 'M' | 'Q' | 'H'
+ * @property {number}  fontSize
+ * @property {boolean} bold
+ * @property {number}  tapeMm
+ */
 
-  const text = labelTextarea.value || "Label Text";
-  const fontSize = Math.max(8, parseInt(fontSizeInput.value, 10));
-  const isBold = boldToggle.checked;
-  const fontSpec = `${isBold ? "bold " : ""}${fontSize}px sans-serif`;
-  const qrPos = selectedQrPos();
-  const qrContent = qrTextInput.value.trim();
+/**
+ * Combine label content with the style settings shared by all labels.
+ *
+ * @param {string} text
+ * @param {string} qr
+ * @returns {LabelSpec}
+ */
+function labelSpec(text, qr) {
+  return {
+    text,
+    qr: qr.trim(),
+    qrPos: selectedQrPos(),
+    qrEc: selectedQrEc(),
+    fontSize: Math.max(8, parseInt(fontSizeInput.value, 10)),
+    bold: boldToggle.checked,
+    tapeMm: selectedTapeMm(),
+  };
+}
 
-  // ── Optionally render QR code ──
-  // The QR block is tapeDots wide (square). Within it the QR is padded by
-  // QR_MARGIN_FRAC on all four sides, so all margins are equal.
-  const qrPad = Math.round(tapeDots * QR_MARGIN_FRAC);
-  const qrDrawSize = tapeDots - 2 * qrPad; // QR pixel size on the label
-  const qrBlockW = tapeDots; // total width reserved for the QR block
-
-  let qrCanvas = null;
-  if (qrPos !== "off" && qrContent) {
-    try {
-      qrCanvas = await makeQrCanvas(qrContent, qrDrawSize, selectedQrEc());
-    } catch {
-      qrCanvas = null; // ignore invalid content
-    }
+/** The label to show in the preview for the current mode. */
+function currentSpec() {
+  if (isBatchMode()) {
+    const row = batchGrid.previewRow;
+    return labelSpec(row?.text ?? "Label Text", row?.qr ?? "");
   }
+  return labelSpec(labelTextarea.value || "Label Text", qrTextInput.value);
+}
 
-  // ── Measure text to determine canvas width ──
-  const probe = document.createElement("canvas").getContext("2d");
-  probe.font = fontSpec;
-  const lines = text.split("\n");
-  const lineHeight = Math.ceil(fontSize * 1.25);
+const measureCtx = document.createElement("canvas").getContext("2d");
+
+/** Compute label dimensions (in dots) without drawing anything. */
+function layoutLabel(spec) {
+  const tapeDots = (TAPE_CONFIG[spec.tapeMm] ?? TAPE_CONFIG[24]).dots;
+  const font = `${spec.bold ? "bold " : ""}${spec.fontSize}px sans-serif`;
+  const lines = spec.text.split("\n");
+  measureCtx.font = font;
   const textW = Math.max(
-    ...lines.map((l) => Math.ceil(probe.measureText(l).width)),
+    ...lines.map((l) => Math.ceil(measureCtx.measureText(l).width)),
   );
   const textAreaW = Math.max(
     textW + LABEL_H_PADDING_DOTS,
     LABEL_MIN_WIDTH_DOTS,
   );
-  const qrRightExtra = qrCanvas && qrPos === "right" ? 4 : 0;
-  const labelW = textAreaW + (qrCanvas ? qrBlockW : 0) + qrRightExtra;
-  const labelH = tapeDots;
+  const hasQr = spec.qrPos !== "off" && spec.qr !== "";
+  // The QR block is tapeDots wide (square).
+  const qrBlockW = hasQr ? tapeDots : 0;
+  const qrRightExtra = hasQr && spec.qrPos === "right" ? 4 : 0;
+  return {
+    font,
+    lines,
+    textAreaW,
+    hasQr,
+    qrBlockW,
+    width: textAreaW + qrBlockW + qrRightExtra,
+    height: tapeDots,
+  };
+}
+
+/**
+ * Draw a label onto a new canvas at native print resolution.
+ *
+ * @param {LabelSpec} spec
+ * @returns {Promise<HTMLCanvasElement>}
+ * @throws If the QR code cannot be generated (e.g. too much content).
+ */
+async function drawLabel(spec) {
+  const { font, lines, textAreaW, hasQr, qrBlockW, width, height } =
+    layoutLabel(spec);
+
+  // Within its block the QR is padded by QR_MARGIN_FRAC on all four sides,
+  // so all margins are equal.
+  const qrPad = Math.round(height * QR_MARGIN_FRAC);
+  const qrDrawSize = height - 2 * qrPad;
+  const qrCanvas = hasQr
+    ? await makeQrCanvas(spec.qr, qrDrawSize, spec.qrEc)
+    : null;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+
+  // White background
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+
+  let textOffsetX = 0;
+  if (qrCanvas) {
+    const qrBlockX = spec.qrPos === "left" ? 0 : textAreaW;
+    ctx.drawImage(qrCanvas, qrBlockX + qrPad, qrPad, qrDrawSize, qrDrawSize);
+    if (spec.qrPos === "left") textOffsetX = qrBlockW;
+  }
+
+  // Black text, centred in the text area
+  ctx.font = font;
+  ctx.fillStyle = "#000000";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  const lineHeight = Math.ceil(spec.fontSize * 1.25);
+  const startY = (height - lines.length * lineHeight) / 2 + lineHeight / 2;
+  const textCentreX = textOffsetX + textAreaW / 2;
+  for (let i = 0; i < lines.length; i++) {
+    ctx.fillText(lines[i], textCentreX, startY + i * lineHeight);
+  }
+
+  return canvas;
+}
+
+/** Like drawLabel(), but leaves out a QR code that cannot be generated. */
+async function drawLabelLenient(spec) {
+  try {
+    return await drawLabel(spec);
+  } catch {
+    return drawLabel({ ...spec, qr: "" });
+  }
+}
+
+const dotsToMm = (dots) => Math.round((dots * 25.4) / PRINT_DPI);
+
+/** Label length on the tape, including the margins added by the printer. */
+const tapeLength = (widthDots) => widthDots + 2 * MARGIN_DOTS;
+
+let renderSeq = 0;
+
+/** Render the current label into the preview. */
+async function renderLabel() {
+  const seq = ++renderSeq;
+  const spec = currentSpec();
+  const label = await drawLabelLenient(spec);
+  if (seq !== renderSeq) return; // superseded by a newer render
 
   // ── Update dimension display ──
-  const labelLengthMm = Math.round((labelW * 25.4) / PRINT_DPI);
   if (scaleInfoEl) {
     scaleInfoEl.innerHTML = `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
          <path d="M3 12h18M3 12l4-4M3 12l4 4M21 12l-4-4M21 12l-4 4"/>
        </svg>
-       <span>${labelLengthMm}&thinsp;×&thinsp;${tapeMm}&thinsp;mm</span>`;
+       <span>${dotsToMm(tapeLength(label.width))}&thinsp;×&thinsp;${spec.tapeMm}&thinsp;mm</span>`;
   }
 
-  // ── Draw on the hidden render canvas ──
-  renderCanvas.width = labelW;
-  renderCanvas.height = labelH;
-
-  const ctx = renderCanvas.getContext("2d");
-
-  // White background
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, labelW, labelH);
-
-  // Place QR code: draw at (qrX + qrPad, qrPad) scaled to qrDrawSize×qrDrawSize
-  // so all four margins equal qrPad pixels.
-  let textOffsetX = 0;
-  if (qrCanvas) {
-    const qrBlockX = qrPos === "left" ? 0 : textAreaW;
-    ctx.drawImage(qrCanvas, qrBlockX + qrPad, qrPad, qrDrawSize, qrDrawSize);
-    if (qrPos === "left") textOffsetX = qrBlockW;
-  }
-
-  // Black text, centred in the text area
-  ctx.font = fontSpec;
-  ctx.fillStyle = "#000000";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-
-  const totalTextH = lines.length * lineHeight;
-  const startY = (labelH - totalTextH) / 2 + lineHeight / 2;
-  const textCentreX = textOffsetX + textAreaW / 2;
-
-  for (let i = 0; i < lines.length; i++) {
-    ctx.fillText(lines[i], textCentreX, startY + i * lineHeight);
-  }
+  renderCanvas.width = label.width;
+  renderCanvas.height = label.height;
+  renderCanvas.getContext("2d").drawImage(label, 0, 0);
 
   updatePreview();
 }
@@ -423,6 +515,7 @@ function saveSettings() {
   const checkedPill = document.querySelector('input[name="tape-size"]:checked');
   const checkedQr = document.querySelector('input[name="qr-pos"]:checked');
   const settings = {
+    mode: isBatchMode() ? "batch" : "single",
     text: labelTextarea.value,
     fontSize: fontSizeInput.value,
     bold: boldToggle.checked,
@@ -452,6 +545,9 @@ function loadSettings() {
     return;
   }
 
+  if (settings.mode !== undefined) {
+    for (const p of modePills) p.checked = p.value === settings.mode;
+  }
   if (settings.text !== undefined) labelTextarea.value = settings.text;
   if (settings.fontSize !== undefined) {
     fontSizeInput.value = settings.fontSize;
@@ -480,6 +576,85 @@ function loadSettings() {
 
 // Restore saved settings before the first render.
 loadSettings();
+
+// ─── Batch mode ──────────────────────────────────────────────────────────────
+
+const batchGrid = new BatchGrid(
+  /** @type {HTMLTableSectionElement} */ (
+    document.getElementById("batch-body")
+  ),
+  () => scheduleRender(),
+);
+
+/** Show the controls of the active mode and refresh the batch summary. */
+function updateBatchUi() {
+  const batch = isBatchMode();
+  batchSection.classList.toggle("hidden", !batch);
+  for (const el of document.querySelectorAll(".single-only")) {
+    el.classList.toggle("hidden", batch);
+  }
+  updatePrintButtonText();
+  updateActionButtons();
+  if (!batch) return;
+
+  const labels = batchGrid.labels;
+  const lengthDots = labels.reduce(
+    (sum, row) =>
+      sum +
+      tapeLength(layoutLabel(labelSpec(row.text, row.qr)).width) * row.copies,
+    0,
+  );
+  batchSummary.textContent = t("batch.summary", {
+    count: batchCount(),
+    length: dotsToMm(lengthDots),
+  });
+  batchQrWarning.classList.toggle(
+    "hidden",
+    selectedQrPos() !== "off" || !labels.some((row) => row.qr.trim()),
+  );
+  batchCutWarning.classList.toggle(
+    "hidden",
+    halfCutInput.checked || batchCount() < 2,
+  );
+  batchChainWarning.classList.toggle("hidden", !chainInput.checked);
+}
+
+for (const p of modePills) {
+  p.addEventListener("change", () => {
+    saveSettings();
+    scheduleRender();
+  });
+}
+
+const importFileInput = /** @type {HTMLInputElement} */ (
+  document.getElementById("import-file")
+);
+
+document.getElementById("batch-import").addEventListener("click", () => {
+  importFileInput.value = ""; // allow picking the same file again
+  importFileInput.click();
+});
+
+importFileInput.addEventListener("change", async () => {
+  const [file] = importFileInput.files;
+  if (!file) return;
+  try {
+    const sheets = await readSheets(file);
+    if (!sheets.length) throw new Error(t("import.empty"));
+    openImportDialog(sheets, batchGrid.labels.length > 0, (rows, replace) => {
+      batchGrid.addRows(rows, replace);
+      log("ok", `Imported ${rows.length} rows from ${file.name}`);
+    });
+  } catch (err) {
+    const msg = err.message === "xls" ? t("import.old_xls") : err.message;
+    log("error", "Import failed:", msg);
+    showToast(t("import.error", { msg }), "error");
+  }
+});
+
+document.getElementById("batch-clear").addEventListener("click", () => {
+  if (confirm(t("batch.clear_confirm"))) batchGrid.clear();
+});
 
 // ─── Language switcher ──────────────────────────────────────────────────────
 
@@ -547,8 +722,14 @@ copiesInput.addEventListener("change", () => {
   saveSettings();
 });
 
-halfCutInput.addEventListener("change", saveSettings);
-chainInput.addEventListener("change", saveSettings);
+halfCutInput.addEventListener("change", () => {
+  saveSettings();
+  updateBatchUi();
+});
+chainInput.addEventListener("change", () => {
+  saveSettings();
+  updateBatchUi();
+});
 
 for (const p of qrPosPills) {
   p.addEventListener("change", () => {
@@ -577,50 +758,136 @@ resizeObserver.observe(document.getElementById("preview-area"));
 
 // ─── Print ────────────────────────────────────────────────────────────────────
 
+/** True while a print job is being sent. */
+let printing = false;
+let stopRequested = false;
+
+/** Enable or disable the printer actions for the current state. */
+function updateActionButtons() {
+  const ready = _connectionStatus === "connected" && !printing;
+  printBtn.disabled = !ready || (isBatchMode() && !batchGrid.labels.length);
+  cutBtn.disabled = !ready;
+  queryBtn.disabled = !ready;
+}
+
+/** Number of labels the batch will produce, including copies. */
+function batchCount() {
+  return batchGrid.labels.reduce((sum, row) => sum + row.copies, 0);
+}
+
+function updatePrintButtonText() {
+  if (printing) return; // progress text is managed by the running job
+  printBtn.textContent = isBatchMode()
+    ? t("print.print_batch_btn", { count: batchCount() })
+    : t("print.print_btn");
+}
+
+function jobSettings() {
+  return {
+    tapeMm: selectedTapeMm(),
+    halfCut: halfCutInput.checked,
+    chain: chainInput.checked,
+  };
+}
+
+async function printSingle() {
+  const settings = {
+    ...jobSettings(),
+    copies: clampCopies(copiesInput.value),
+  };
+  const label = await drawLabelLenient(currentSpec());
+  const buffer = buildPrintJob(label, settings);
+  log(
+    "info",
+    `Sending print job: ${buffer.length} bytes, ${settings.copies} cop${settings.copies === 1 ? "y" : "ies"}, tape ${settings.tapeMm}mm`,
+  );
+
+  // Hex dump: first 64 bytes help verify the command sequence
+  const hexDump = Array.from(buffer.slice(0, 64))
+    .map((b) => b.toString(16).toUpperCase().padStart(2, "0"))
+    .reduce((acc, h, i) => acc + h + (i % 16 === 15 ? "\n" : " "), "");
+  log("info", `Job header (first 64 bytes):\n${hexDump.trimEnd()}`);
+
+  await serial.sendData(buffer);
+
+  showToast(t("toast.print_sent"), "success");
+  log("ok", "Print job sent.");
+}
+
+async function printBatch() {
+  const settings = jobSettings();
+  const total = batchCount();
+
+  // Render everything up front: a bad row must not leave a half-printed batch.
+  const specs = batchGrid.labels.map((row) => ({
+    ...row,
+    spec: labelSpec(row.text, row.qr),
+  }));
+  const labels = [];
+  for (const { spec, copies, number } of specs) {
+    try {
+      labels.push({ canvas: await drawLabel(spec), copies });
+    } catch (err) {
+      throw new Error(t("batch.qr_error", { row: number, msg: err.message }));
+    }
+  }
+
+  log("info", `Sending batch: ${total} labels, tape ${settings.tapeMm}mm`);
+  let sent = 0;
+  for (const buffer of buildSeries(labels, settings)) {
+    if (stopRequested) break;
+    printBtn.textContent = t("print.progress", { current: sent + 1, total });
+    await serial.sendData(buffer);
+    sent++;
+    log("info", `Label ${sent}/${total} sent (${buffer.length} bytes)`);
+  }
+
+  if (sent < total) {
+    // The last label sent expects a successor, so cut the strip off explicitly.
+    if (sent > 0 && !settings.chain) {
+      await serial.sendData(buildCutJob(settings.tapeMm));
+    }
+    log("warn", `Batch stopped after ${sent}/${total} labels.`);
+    showToast(t("toast.batch_stopped", { sent, total }));
+    return;
+  }
+  log("ok", "Batch sent.");
+  showToast(t("toast.batch_sent", { count: total }), "success");
+}
+
 printBtn.addEventListener("click", async () => {
   if (!serial.isConnected()) {
     showToast(t("toast.not_connected"), "error");
     return;
   }
 
-  printBtn.disabled = true;
+  const batch = isBatchMode();
+  printing = true;
+  stopRequested = false;
+  updateActionButtons();
+  connectBtn.disabled = true; // disconnecting would truncate the job
   printBtn.textContent = t("print.printing");
+  stopBtn.disabled = false;
+  stopBtn.classList.toggle("hidden", !batch);
 
   try {
-    renderLabel(); // ensure latest render
-
-    const settings = {
-      tapeMm: selectedTapeMm(),
-      halfCut: halfCutInput.checked,
-      chain: chainInput.checked,
-      copies: clampCopies(parseInt(copiesInput.value, 10)),
-    };
-
-    const buffer = buildPrintJob(renderCanvas, settings);
-    log(
-      "info",
-      `Sending print job: ${buffer.length} bytes, ${settings.copies} cop${settings.copies === 1 ? "y" : "ies"}, tape ${settings.tapeMm}mm`,
-    );
-
-    // Hex dump: first 64 bytes help verify the command sequence
-    const hexDump = Array.from(buffer.slice(0, 64))
-      .map((b) => b.toString(16).toUpperCase().padStart(2, "0"))
-      .reduce((acc, h, i) => acc + h + (i % 16 === 15 ? "\n" : " "), "");
-    log("info", `Job header (first 64 bytes):\n${hexDump.trimEnd()}`);
-
-    await serial.sendData(buffer);
-
-    showToast(t("toast.print_sent"), "success");
-    log("ok", "Print job sent.");
-    printBtn.textContent = t("print.print_btn");
+    await (batch ? printBatch() : printSingle());
   } catch (err) {
     console.error("Print failed:", err);
     log("error", "Print failed:", err.message);
     showToast(t("toast.print_error", { msg: err.message }), "error");
-    printBtn.textContent = t("print.print_btn");
   } finally {
-    printBtn.disabled = false;
+    printing = false;
+    connectBtn.disabled = false;
+    stopBtn.classList.add("hidden");
+    updateActionButtons();
+    updatePrintButtonText();
   }
+});
+
+stopBtn.addEventListener("click", () => {
+  stopRequested = true;
+  stopBtn.disabled = true;
 });
 
 // ─── Query tape info ──────────────────────────────────────────────────────────
@@ -751,4 +1018,4 @@ function showToast(message, type = "info") {
 applyTranslations();
 updateLangButtons();
 serial.onStatusChange?.(_connectionStatus); // apply translated initial status
-renderLabel();
+scheduleRender();

@@ -21,16 +21,17 @@ No backend required — everything runs entirely in the browser.
 
 ## Features
 
-| Feature                    | Details                                         |
-| -------------------------- | ----------------------------------------------- |
-| 🔌 Web Serial              | Connects via USB or paired Bluetooth COM port   |
-| 🖨 Brother Raster Protocol | Full ESC/P command set for PT-E series          |
-| ✂ Half-Cut                 | `ESC i K 0x08` between labels for easy tear-off |
-| 🔗 Chain Printing          | `ESC i M 0x08` to minimise tape waste           |
-| 🔢 Copies                  | Print N copies with a single button press       |
-| 👁 Live Preview            | Real-time canvas preview updates as you type    |
-| 📐 Multi-width tapes       | Supports 12 mm, 18 mm, and 24 mm TZe tapes      |
-| 📱 Mobile-first UI         | Responsive dark-mode interface                  |
+| Feature                   | Details                                          |
+| ------------------------- | ------------------------------------------------ |
+| 🔌 Web Serial             | Connects via USB or paired Bluetooth COM port    |
+| 🖨 Brother Raster Protocol | Full ESC/P command set for PT-E series           |
+| ✂ Half-Cut                | `ESC i K` bit 2 between labels for easy tear-off |
+| 🔗 Chain Printing         | `ESC i K` bit 3 off to minimise tape waste       |
+| 🔢 Copies                 | Print N copies with a single button press        |
+| 📋 Batch List             | Print a list of labels pasted from Excel         |
+| 👁 Live Preview            | Real-time canvas preview updates as you type     |
+| 📐 Multi-width tapes      | Supports 12 mm, 18 mm, and 24 mm TZe tapes       |
+| 📱 Mobile-first UI        | Responsive dark-mode interface                   |
 
 ---
 
@@ -137,6 +138,27 @@ small systemd service.
 
 ---
 
+## Batch Printing
+
+Switch to **Batch list** to print many different labels in one go:
+
+1. Type into the table or copy cells in Excel / LibreOffice / Google Sheets and
+   paste them into a cell. The columns are **Text**, **QR code** and **Copies**.
+   Or click **Import CSV / Excel** to load a `.csv` or `.xlsx` file and choose
+   which of its columns to use.
+2. `Enter` moves to the next row, `Alt`+`Enter`
+   inserts a line break. Empty rows are skipped.
+3. Font, tape, QR position and cut settings apply to all labels. Focus a row to
+   see it in the preview.
+4. Enable **Half-Cut Between Labels** and click **Print batch**. The labels are
+   printed top to bottom as one strip, with a full cut after the last one
+   (unless _Keep Last Label in Printer_ is on).
+
+**Stop** takes effect after the label currently being sent; labels already
+in the printer's buffer are still printed.
+
+---
+
 ## Quick Start
 
 ### Prerequisites
@@ -218,6 +240,9 @@ ptouch-webapp/
 └── src/
     ├── style.css       # @import "tailwindcss" + custom CSS
     ├── serial.js       # Web Serial connection & chunked writes
+    ├── batch.js        # Batch list table, Excel paste & persistence
+    ├── import.js       # CSV / Excel parsing & column detection
+    ├── importDialog.js # Column picker shown before importing
     ├── protocol.js     # Brother raster commands & canvas rasterization
     └── app.js          # UI event wiring & canvas rendering
 ```
@@ -265,15 +290,16 @@ print head is always 128 dots wide; narrower tapes are **centred** automatically
 
 ```text
 buildInvalidation()          100 × 0x00 + ESC @  — reset printer
-  ┌─ per copy ─────────────────────────────────────────────────┐
-  │ buildRasterMode()           1B 69 61 01  — raster mode     │
-  │ buildMediaCommand(mm, n)    1B 69 7A …   — media info      │
-  │   └─ n9 = 0x02 (required for D460BT/E560BT)               │
-  │ buildD460btMagic()          1B 69 64 01 00 4D 00           │
-  │ buildCutCommand(false)      1B 69 4B 00  — chain (if chain)│
-  │ buildRasterLine(data)       47 lo hi …   — raster line     │
-  │ buildEject()                1A           — always for D460BT│
-  └────────────────────────────────────────────────────────────┘
+  per label:
+  buildRasterMode()          1B 69 61 01     — raster mode
+  buildMediaCommand(mm, n)   1B 69 7A …      — media info (n9 = 0x02)
+  buildAutoCutOff()          1B 69 4D 00     — no full cut between labels
+  buildMarginCommand(14)     1B 69 64 0E 00  — 2 mm margin
+  buildNoCompression()       4D 00
+  buildAdvancedMode(h, c)    1B 69 4B n      — 0x04 half cut,
+                                               0x08 feed + full cut (last)
+  buildRasterLine(data)      47 lo hi …      — raster lines
+  buildEject()               1A              — print
 ```
 
 ### Canvas → Raster Conversion

@@ -11,6 +11,11 @@
     "connected": "Verbunden",
     "reconnecting": "Verbinde neu\u2026"
   },
+  "mode": {
+    "title": "Druckmodus",
+    "single": "Einzelnes Etikett",
+    "batch": "Stapelliste"
+  },
   "preview": {
     "title": "Vorschau"
   },
@@ -34,6 +39,35 @@
     "qr_ec": "Fehlerkorrektur",
     "qr_placeholder": "URL oder Text f\u00fcr QR-Code\u2026"
   },
+  "batch": {
+    "title": "Stapelliste",
+    "clear": "Liste leeren",
+    "clear_confirm": "Alle Zeilen der Liste l\u00f6schen?",
+    "hint": "Etiketten eintippen oder Zellen aus Excel einf\u00fcgen. Enter = n\u00e4chste Zeile, Alt+Enter = Zeilenumbruch. Schrift-, Band- und Schnitteinstellungen unten gelten f\u00fcr alle Etiketten.",
+    "col_text": "Text",
+    "col_qr": "QR-Code",
+    "col_copies": "Kopien",
+    "delete_row": "Zeile l\u00f6schen",
+    "summary": "Etiketten: {{count}} \u00b7 ca. {{length}} mm Band",
+    "qr_off_warning": "Die QR-Code-Position steht auf Aus, daher wird die QR-Code-Spalte nicht gedruckt.",
+    "half_cut_off_warning": "Halbschnitt ist aus: Die Etiketten kommen als ein Streifen ohne Schnitte dazwischen heraus.",
+    "qr_error": "Zeile {{row}}: QR-Code kann nicht erstellt werden ({{msg}})",
+    "chain_warning": "\u201eLetztes Etikett im Drucker lassen\u201c ist an: Das letzte Etikett bleibt bis zum n\u00e4chsten Druck oder Schneiden im Ger\u00e4t."
+  },
+  "import": {
+    "button": "CSV / Excel importieren",
+    "title": "Etiketten importieren",
+    "sheet": "Tabellenblatt",
+    "columns_hint": "W\u00e4hlen Sie, welche Spalte der Datei f\u00fcr welches Feld verwendet wird.",
+    "no_column": "\u2014 keine \u2014",
+    "header": "Erste Zeile enth\u00e4lt Spaltennamen",
+    "replace": "Aktuelle Liste ersetzen statt erg\u00e4nzen",
+    "cancel": "Abbrechen",
+    "ok": "Importieren ({{count}})",
+    "empty": "Die Datei enth\u00e4lt keine Daten",
+    "old_xls": "Alte .xls-Dateien werden nicht unterst\u00fctzt, bitte als .xlsx oder .csv speichern",
+    "error": "Import fehlgeschlagen: {{msg}}"
+  },
   "tape": {
     "title": "Band & Druck",
     "width": "Bandbreite",
@@ -42,8 +76,8 @@
     "query_title": "Band- und Medieninfo vom Drucker lesen",
     "half_cut": "Halbschnitt zwischen Etiketten",
     "half_cut_desc": "Teildurchschnitt f\u00fcr leichtes Abrei\u00dfen",
-    "chain_print": "Kettendruck",
-    "chain_print_desc": "Bandverschwendung zwischen Kopien minimieren",
+    "chain_print": "Letztes Etikett im Drucker lassen",
+    "chain_print_desc": "Kettendruck: am Ende kein Vorschub und Schnitt; das letzte Etikett kommt mit dem n\u00e4chsten Druck oder Schneiden heraus",
     "copies": "Kopien",
     "copies_dec_aria": "Kopien verringern",
     "copies_inc_aria": "Kopien erh\u00f6hen"
@@ -53,7 +87,10 @@
     "printing": "\u23f3 Drucke\u2026",
     "cut_btn": "\u2702 Schneiden",
     "cut_title": "Band einziehen und schneiden (kein Druck)",
-    "web_serial_hint": "Web Serial ben\u00f6tigt <strong class=\"text-zinc-500\">HTTPS</strong> oder <code class=\"text-zinc-500\">localhost</code> sowie Chrome / Edge / Opera."
+    "web_serial_hint": "Web Serial ben\u00f6tigt <strong class=\"text-zinc-500\">HTTPS</strong> oder <code class=\"text-zinc-500\">localhost</code> sowie Chrome / Edge / Opera.",
+    "print_batch_btn": "\ud83d\udda8 Stapel drucken ({{count}})",
+    "progress": "\u23f3 Sende {{current}} / {{total}}\u2026",
+    "stop_btn": "\u25a0 Stopp"
   },
   "log": {
     "title": "Debug-Log",
@@ -67,6 +104,8 @@
     "cut_error": "Schneidefehler: {{msg}}",
     "invalid_status": "Ung\u00fcltige Statusantwort",
     "query_error": "Abfragefehler: {{msg}}",
-    "connection_failed": "Verbindung fehlgeschlagen: {{msg}}"
+    "connection_failed": "Verbindung fehlgeschlagen: {{msg}}",
+    "batch_sent": "Stapel gesendet: {{count}} Etiketten \u2713",
+    "batch_stopped": "Nach {{sent}} von {{total}} Etiketten gestoppt"
   }
 }
