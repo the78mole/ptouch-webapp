@@ -72,7 +72,7 @@
     "qr_off_warning": "QR code position is set to Off, so the QR code column will not be printed.",
     "half_cut_off_warning": "Half-cut is off: the labels will come out as one strip without cuts between them.",
     "qr_error": "Row {{row}}: QR code cannot be created ({{msg}})",
-    "chain_warning": "\"Keep Last Label in Printer\" is on: the last label will stay inside until the next print or Cut."
+    "chain_warning": "Chain Printing is on: the last label will stay in the printer until the next print or Cut."
   },
   "import": {
     "button": "Import file",
@@ -102,8 +102,8 @@
     "width": "Tape Width",
     "half_cut": "Half-Cut Between Labels",
     "half_cut_desc": "Partial cut for easy tear-off",
-    "chain_print": "Keep Last Label in Printer",
-    "chain_print_desc": "Chain printing: no feed or cut at the end; the last label comes out with the next job or Cut",
+    "chain_print": "Chain Printing",
+    "chain_print_desc": "Minimise tape waste between copies",
     "copies": "Copies",
     "copies_dec_aria": "Decrease copies",
     "copies_inc_aria": "Increase copies"

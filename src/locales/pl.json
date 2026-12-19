@@ -72,7 +72,7 @@
     "qr_off_warning": "Pozycja kodu QR jest ustawiona na \u201eBrak\u201d, wi\u0119c kolumna z kodami QR nie zostanie wydrukowana.",
     "half_cut_off_warning": "P\u00f3\u0142przeci\u0119cie jest wy\u0142\u0105czone: etykiety wyjd\u0105 jako jeden pasek bez naci\u0119\u0107 mi\u0119dzy nimi.",
     "qr_error": "Wiersz {{row}}: nie mo\u017cna utworzy\u0107 kodu QR ({{msg}})",
-    "chain_warning": "Opcja \u201eZostaw ostatni\u0105 etykiet\u0119 w drukarce\u201d jest w\u0142\u0105czona: ostatnia etykieta zostanie w \u015brodku do nast\u0119pnego wydruku lub ci\u0119cia."
+    "chain_warning": "Drukowanie \u0142a\u0144cuchowe jest w\u0142\u0105czone: ostatnia etykieta zostanie w drukarce do nast\u0119pnego wydruku lub ci\u0119cia."
   },
   "import": {
     "button": "Importuj plik",
@@ -102,8 +102,8 @@
     "width": "Szeroko\u015b\u0107 ta\u015bmy",
     "half_cut": "P\u00f3\u0142przeci\u0119cie mi\u0119dzy etykietami",
     "half_cut_desc": "Nacina etykiet\u0119, ale nie podk\u0142ad, \u017ceby \u0142atwo j\u0105 odklei\u0107",
-    "chain_print": "Zostaw ostatni\u0105 etykiet\u0119 w drukarce",
-    "chain_print_desc": "Druk \u0142a\u0144cuchowy: bez wysuwania i ci\u0119cia na ko\u0144cu; ostatnia etykieta wyjdzie przy nast\u0119pnym wydruku lub ci\u0119ciu",
+    "chain_print": "Drukowanie \u0142a\u0144cuchowe",
+    "chain_print_desc": "Mniejsze zu\u017cycie ta\u015bmy mi\u0119dzy kopiami",
     "copies": "Kopie",
     "copies_dec_aria": "Mniej kopii",
     "copies_inc_aria": "Wi\u0119cej kopii"

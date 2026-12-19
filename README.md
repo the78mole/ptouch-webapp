@@ -173,7 +173,7 @@ Switch to **Batch list** to print many different labels in one go:
    see it in the preview.
 4. Enable **Half-Cut Between Labels** and click **Print batch**. The labels are
    printed top to bottom as one strip, with a full cut after the last one
-   (unless _Keep Last Label in Printer_ is on).
+   (unless _Chain Printing_ is on).
 
 **Stop** takes effect after the label currently being sent; labels already
 in the printer's buffer are still printed.

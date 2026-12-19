@@ -72,7 +72,7 @@
     "qr_off_warning": "Die QR-Code-Position steht auf Aus, daher wird die QR-Code-Spalte nicht gedruckt.",
     "half_cut_off_warning": "Halbschnitt ist aus: Die Etiketten kommen als ein Streifen ohne Schnitte dazwischen heraus.",
     "qr_error": "Zeile {{row}}: QR-Code kann nicht erstellt werden ({{msg}})",
-    "chain_warning": "\u201eLetztes Etikett im Drucker lassen\u201c ist an: Das letzte Etikett bleibt bis zum n\u00e4chsten Druck oder Schneiden im Ger\u00e4t."
+    "chain_warning": "Kettendruck ist an: Das letzte Etikett bleibt bis zum n\u00e4chsten Druck oder Schneiden im Drucker."
   },
   "import": {
     "button": "Datei importieren",
@@ -102,8 +102,8 @@
     "width": "Bandbreite",
     "half_cut": "Halbschnitt zwischen Etiketten",
     "half_cut_desc": "Teildurchschnitt f\u00fcr leichtes Abrei\u00dfen",
-    "chain_print": "Letztes Etikett im Drucker lassen",
-    "chain_print_desc": "Kettendruck: am Ende kein Vorschub und Schnitt; das letzte Etikett kommt mit dem n\u00e4chsten Druck oder Schneiden heraus",
+    "chain_print": "Kettendruck",
+    "chain_print_desc": "Bandverschwendung zwischen Kopien minimieren",
     "copies": "Kopien",
     "copies_dec_aria": "Kopien verringern",
     "copies_inc_aria": "Kopien erh\u00f6hen"
