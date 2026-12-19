@@ -1,0 +1,27 @@
+# Web Serial only works on localhost or over HTTPS, so serve both:
+#   :80   plain HTTP, for localhost or behind your own reverse proxy
+#   :443  HTTPS with a self-signed certificate, for access over the LAN
+{
+	admin off
+	skip_install_trust
+	auto_https disable_redirects
+	# Clients connecting by IP address send no server name.
+	default_sni localhost
+}
+
+(app) {
+	root * /srv
+	encode
+	file_server
+}
+
+:80 {
+	import app
+}
+
+:443 {
+	tls internal {
+		on_demand
+	}
+	import app
+}

@@ -21,16 +21,17 @@ No backend required — everything runs entirely in the browser.
 
 ## Features
 
-| Feature                    | Details                                         |
-| -------------------------- | ----------------------------------------------- |
-| 🔌 Web Serial              | Connects via USB or paired Bluetooth COM port   |
-| 🖨 Brother Raster Protocol | Full ESC/P command set for PT-E series          |
-| ✂ Half-Cut                 | `ESC i K 0x08` between labels for easy tear-off |
-| 🔗 Chain Printing          | `ESC i M 0x08` to minimise tape waste           |
-| 🔢 Copies                  | Print N copies with a single button press       |
-| 👁 Live Preview            | Real-time canvas preview updates as you type    |
-| 📐 Multi-width tapes       | Supports 12 mm, 18 mm, and 24 mm TZe tapes      |
-| 📱 Mobile-first UI         | Responsive dark-mode interface                  |
+| Feature                   | Details                                          |
+| ------------------------- | ------------------------------------------------ |
+| 🔌 Web Serial             | Connects via USB or paired Bluetooth COM port    |
+| 🖨 Brother Raster Protocol | Full ESC/P command set for PT-E series           |
+| ✂ Half-Cut                | `ESC i K` bit 2 between labels for easy tear-off |
+| 🔗 Chain Printing         | `ESC i K` bit 3 off to minimise tape waste       |
+| 🔢 Copies                 | Print N copies with a single button press        |
+| 📋 Batch List             | Print a list of labels pasted from Excel         |
+| 👁 Live Preview            | Real-time canvas preview updates as you type     |
+| 📐 Multi-width tapes      | Supports 12 mm, 18 mm, and 24 mm TZe tapes       |
+| 📱 Mobile-first UI        | Responsive dark-mode interface                   |
 
 ---
 
@@ -137,6 +138,48 @@ small systemd service.
 
 ---
 
+## Supported Printers
+
+After connecting, the app asks the printer for its model, battery level, tape
+and errors, selects the loaded tape width and adapts to what the model can do.
+
+| Model                          | Half cut | Automatic cut | Status                                |
+| ------------------------------ | -------- | ------------- | ------------------------------------- |
+| PT-E560BT                      | yes      | yes           | **tested**                            |
+| PT-E510                        | yes      | yes           | same documented commands, untested    |
+| PT-E310BT                      | no       | no            | same documented commands, untested    |
+| PT-D410, PT-D460BT             | no       | no            | same command family, untested         |
+| PT-D610BT                      | no       | yes           | same command family, untested         |
+| PT-E550W, PT-P750W             | yes      | yes           | slightly different commands, untested |
+| PT-P710BT                      | no       | yes           | slightly different commands, untested |
+| PT-P900, P900W, P950NW, P910BT | yes      | yes           | not supported (360 dpi print head)    |
+
+The data lives in [`src/printers.js`](src/printers.js).
+
+---
+
+## Batch Printing
+
+Switch to **Batch list** to print many different labels in one go:
+
+1. Type into the table or copy cells in Excel / LibreOffice / Google Sheets and
+   paste them into a cell. The columns are **Text**, **QR code** and **Copies**.
+   Or click **Import file** to load a `.csv`, `.xlsx` or `.ods` file, or
+   **Google Sheets** to load a document that is shared with anyone who has the
+   link. You then choose which columns to use.
+2. `Enter` moves to the next row, `Alt`+`Enter`
+   inserts a line break. Empty rows are skipped.
+3. Font, tape, QR position and cut settings apply to all labels. Focus a row to
+   see it in the preview.
+4. Enable **Half-Cut Between Labels** and click **Print batch**. The labels are
+   printed top to bottom as one strip, with a full cut after the last one
+   (unless _Chain Printing_ is on).
+
+**Stop** takes effect after the label currently being sent; labels already
+in the printer's buffer are still printed.
+
+---
+
 ## Quick Start
 
 ### Prerequisites
@@ -170,6 +213,27 @@ npm run preview  # serve the production build locally
 
 For deployment, host the `dist/` folder on any HTTPS-capable static host
 (GitHub Pages, Netlify, Vercel, Cloudflare Pages, etc.).
+
+---
+
+## Deployment — Docker
+
+No Node.js required on the host:
+
+```bash
+docker compose up -d --build
+```
+
+| Browser runs on       | Open                                                   |
+| --------------------- | ------------------------------------------------------ |
+| The Docker host       | `http://localhost:8080`                                |
+| Another device on LAN | `https://<host>:8443` (accept the certificate warning) |
+
+The container only serves the web page. The printer is connected to the computer
+running the **browser**, so no USB or Bluetooth passthrough is needed.
+
+To put the app behind your own reverse proxy with a trusted certificate, attach
+the proxy to the same Docker network and forward to port 80 of the container.
 
 ---
 
@@ -218,6 +282,11 @@ ptouch-webapp/
 └── src/
     ├── style.css       # @import "tailwindcss" + custom CSS
     ├── serial.js       # Web Serial connection & chunked writes
+    ├── batch.js        # Batch list table, Excel paste & persistence
+    ├── import.js       # Import sources & column detection
+    ├── ods.js          # LibreOffice (.ods) parsing
+    ├── importDialog.js # Column picker shown before importing
+    ├── printers.js     # Known printer models & their capabilities
     ├── protocol.js     # Brother raster commands & canvas rasterization
     └── app.js          # UI event wiring & canvas rendering
 ```
@@ -265,15 +334,16 @@ print head is always 128 dots wide; narrower tapes are **centred** automatically
 
 ```text
 buildInvalidation()          100 × 0x00 + ESC @  — reset printer
-  ┌─ per copy ─────────────────────────────────────────────────┐
-  │ buildRasterMode()           1B 69 61 01  — raster mode     │
-  │ buildMediaCommand(mm, n)    1B 69 7A …   — media info      │
-  │   └─ n9 = 0x02 (required for D460BT/E560BT)               │
-  │ buildD460btMagic()          1B 69 64 01 00 4D 00           │
-  │ buildCutCommand(false)      1B 69 4B 00  — chain (if chain)│
-  │ buildRasterLine(data)       47 lo hi …   — raster line     │
-  │ buildEject()                1A           — always for D460BT│
-  └────────────────────────────────────────────────────────────┘
+  per label:
+  buildRasterMode()          1B 69 61 01     — raster mode
+  buildMediaCommand(mm, n)   1B 69 7A …      — media info (n9 = 0x02)
+  buildAutoCutOff()          1B 69 4D 00     — no full cut between labels
+  buildMarginCommand(14)     1B 69 64 0E 00  — 2 mm margin
+  buildNoCompression()       4D 00
+  buildAdvancedMode(h, c)    1B 69 4B n      — 0x04 half cut,
+                                               0x08 feed + full cut (last)
+  buildRasterLine(data)      47 lo hi …      — raster lines
+  buildEject()               1A              — print
 ```
 
 ### Canvas → Raster Conversion

@@ -7,15 +7,31 @@
 
 import "./style.css";
 import QRCode from "qrcode";
-import { SerialManager } from "./serial.js";
-import { t, getLocale, setLocale, applyTranslations } from "./i18n.js";
+import { SerialManager, PortOpenError } from "./serial.js";
+import { findModel } from "./printers.js";
+import { BatchGrid, clampCopies } from "./batch.js";
+import { ImportError, readGoogleSheets, readSheets } from "./import.js";
+import { openImportDialog } from "./importDialog.js";
+import {
+  t,
+  getLocale,
+  getLocales,
+  setLocale,
+  tOr,
+  applyTranslations,
+} from "./i18n.js";
 import {
   buildPrintJob,
+  buildSeries,
   buildStatusRequest,
   parseStatusResponse,
+  isStatusReply,
+  STATUS_HEADER,
+  STATUS_SIZE,
   buildCutJob,
   TAPE_CONFIG,
   PRINT_DPI,
+  MARGIN_DOTS,
 } from "./protocol.js";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -29,11 +45,9 @@ const LABEL_MIN_WIDTH_DOTS = 40;
 // ─── App version (injected at build time by vite.config.js define) ───────────
 /* global __APP_VERSION__, __APP_BUILD_DATE__ */
 
-const _versionText = `${__APP_VERSION__} · ${__APP_BUILD_DATE__}`;
-const appVersionEl = document.getElementById("app-version");
-const appVersionMobileEl = document.getElementById("app-version-mobile");
-if (appVersionEl) appVersionEl.textContent = _versionText;
-if (appVersionMobileEl) appVersionMobileEl.textContent = _versionText;
+for (const el of document.querySelectorAll(".app-version")) {
+  el.textContent = `${__APP_VERSION__} · ${__APP_BUILD_DATE__}`;
+}
 
 // ─── Serial manager ─────────────────────────────────────────────────────────
 
@@ -61,11 +75,8 @@ const btHelpShow = /** @type {HTMLButtonElement}   */ (
   document.getElementById("bt-help-show")
 );
 
-const langEnBtn = /** @type {HTMLButtonElement} */ (
-  document.getElementById("lang-en")
-);
-const langDeBtn = /** @type {HTMLButtonElement} */ (
-  document.getElementById("lang-de")
+const langSelect = /** @type {HTMLSelectElement} */ (
+  document.getElementById("lang-select")
 );
 
 const logToggle = /** @type {HTMLInputElement}   */ (
@@ -117,6 +128,9 @@ const copiesInput = /** @type {HTMLInputElement}   */ (
 const printBtn = /** @type {HTMLButtonElement}  */ (
   document.getElementById("print-btn")
 );
+const stopBtn = /** @type {HTMLButtonElement}  */ (
+  document.getElementById("stop-btn")
+);
 const cutBtn = /** @type {HTMLButtonElement}  */ (
   document.getElementById("cut-btn")
 );
@@ -125,6 +139,24 @@ const queryBtn = /** @type {HTMLButtonElement}  */ (
 );
 const tapeInfoEl = /** @type {HTMLSpanElement}     */ (
   document.getElementById("tape-info")
+);
+const printerEmptyEl = /** @type {HTMLParagraphElement} */ (
+  document.getElementById("printer-empty")
+);
+const printerDetailsEl = /** @type {HTMLDListElement} */ (
+  document.getElementById("printer-details")
+);
+const printerModelEl = /** @type {HTMLElement} */ (
+  document.getElementById("printer-model")
+);
+const printerBatteryEl = /** @type {HTMLElement} */ (
+  document.getElementById("printer-battery")
+);
+const printerCutterEl = /** @type {HTMLElement} */ (
+  document.getElementById("printer-cutter")
+);
+const printerNotesEl = /** @type {HTMLUListElement} */ (
+  document.getElementById("printer-notes")
 );
 
 const qrTextInput = /** @type {HTMLInputElement}   */ (
@@ -135,6 +167,25 @@ const qrPosPills = /** @type {NodeListOf<HTMLInputElement>} */ (
 );
 const qrEcPills = /** @type {NodeListOf<HTMLInputElement>} */ (
   document.querySelectorAll('input[name="qr-ec"]')
+);
+
+const modePills = /** @type {NodeListOf<HTMLInputElement>} */ (
+  document.querySelectorAll('input[name="mode"]')
+);
+const batchSection = /** @type {HTMLElement} */ (
+  document.getElementById("batch-section")
+);
+const batchSummary = /** @type {HTMLParagraphElement} */ (
+  document.getElementById("batch-summary")
+);
+const batchQrWarning = /** @type {HTMLParagraphElement} */ (
+  document.getElementById("batch-qr-warning")
+);
+const batchCutWarning = /** @type {HTMLParagraphElement} */ (
+  document.getElementById("batch-cut-warning")
+);
+const batchChainWarning = /** @type {HTMLParagraphElement} */ (
+  document.getElementById("batch-chain-warning")
 );
 
 const previewCanvas = /** @type {HTMLCanvasElement}  */ (
@@ -156,8 +207,8 @@ function selectedTapeMm() {
   return 24;
 }
 
-function clampCopies(n) {
-  return Math.max(1, Math.min(99, n));
+function isBatchMode() {
+  return document.querySelector('input[name="mode"]:checked').value === "batch";
 }
 
 // ─── Debug log ─────────────────────────────────────────────────────────
@@ -189,27 +240,31 @@ serial.setLogger(log);
 /** Track current connection state so localechange can re-apply translated text. */
 let _connectionStatus = "disconnected";
 
+const unknownPrinter = () => ({ model: null, status: null, checked: false });
+
+/**
+ * The connected printer. `checked` is set once it was asked for its status,
+ * whether or not it answered.
+ */
+let printer = unknownPrinter();
+
+/** True while waiting for the printer's status. */
+let querying = false;
+
 serial.onStatusChange = (status) => {
   _connectionStatus = status;
   switch (status) {
     case "connected":
       statusDot.className = "status-dot bg-green-500";
-      statusText.textContent = serial.deviceName ?? t("status.connected");
       log("ok", "Connected:", serial.deviceName ?? "Serial Port");
       connectBtn.textContent = t("header.disconnect");
       connectBtn.classList.replace("bg-blue-600", "bg-red-600");
       connectBtn.classList.replace("hover:bg-blue-700", "hover:bg-red-700");
-      printBtn.disabled = false;
-      cutBtn.disabled = false;
-      queryBtn.disabled = false;
       break;
 
     case "reconnecting":
       statusDot.className = "status-dot bg-yellow-500 animate-pulse";
       statusText.textContent = t("status.reconnecting");
-      printBtn.disabled = true;
-      cutBtn.disabled = true;
-      queryBtn.disabled = true;
       break;
 
     case "disconnected":
@@ -219,17 +274,20 @@ serial.onStatusChange = (status) => {
       connectBtn.textContent = t("header.connect");
       connectBtn.classList.replace("bg-red-600", "bg-blue-600");
       connectBtn.classList.replace("hover:bg-red-700", "hover:bg-blue-700");
-      printBtn.disabled = true;
-      cutBtn.disabled = true;
-      queryBtn.disabled = true;
       log("warn", "Disconnected");
+      printer = unknownPrinter();
       break;
   }
+  updateActionButtons();
+  updatePrinterUi();
 };
 
 // Re-apply dynamic text when the user switches locale.
 document.addEventListener("localechange", () => {
   serial.onStatusChange?.(_connectionStatus);
+  batchGrid.render();
+  updateBatchUi();
+  if (printing) printBtn.textContent = t("print.printing");
 });
 
 // ─── Connect / disconnect ────────────────────────────────────────────────────
@@ -247,21 +305,45 @@ connectBtn.addEventListener("click", async () => {
   try {
     const name = await serial.connect();
     log("ok", "Port opened:", name);
+    printer.model = findModel(null, serial.usbProductId);
+    await queryPrinter().catch((err) => {
+      // Not fatal: printing works without the status.
+      log("warn", "Printer did not report its status:", err.message);
+    });
   } catch (err) {
-    console.error("Connection failed:", err);
-    log("error", "Connection failed:", err.message);
-    showToast(t("toast.connection_failed", { msg: err.message }), "error");
     serial.onStatusChange?.("disconnected");
+    if (err.name === "NotFoundError") {
+      log("info", "No port selected.");
+      return;
+    }
+    log("error", "Connection failed:", err.message);
+    showToast(
+      err instanceof PortOpenError
+        ? openErrorText()
+        : t("toast.connection_failed", { msg: err.message }),
+      "error",
+    );
   } finally {
     connectBtn.disabled = false;
   }
 });
+
+/** What to check when the port does not open, for the user's system. */
+function openErrorText() {
+  return [
+    t("toast.open_failed"),
+    OS === "linux" && t("toast.open_failed_linux"),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
 
 // ─── Canvas rendering ────────────────────────────────────────────────────────
 
 let rafId = 0;
 
 function scheduleRender() {
+  updateBatchUi();
   cancelAnimationFrame(rafId);
   rafId = requestAnimationFrame(renderLabel);
 }
@@ -302,92 +384,161 @@ async function makeQrCanvas(content, size, errorCorrectionLevel = "M") {
 /** Fractional vertical (and horizontal) margin for the QR block. */
 const QR_MARGIN_FRAC = 0.075;
 
-async function renderLabel() {
-  const tapeMm = selectedTapeMm();
-  const cfg = TAPE_CONFIG[tapeMm] ?? TAPE_CONFIG[24];
-  const tapeDots = cfg.dots;
+/**
+ * @typedef {object} LabelSpec
+ * @property {string}  text
+ * @property {string}  qr       - QR content, "" for none
+ * @property {string}  qrPos    - 'off' | 'left' | 'right'
+ * @property {string}  qrEc     - 'L' | 'M' | 'Q' | 'H'
+ * @property {number}  fontSize
+ * @property {boolean} bold
+ * @property {number}  tapeMm
+ */
 
-  const text = labelTextarea.value || "Label Text";
-  const fontSize = Math.max(8, parseInt(fontSizeInput.value, 10));
-  const isBold = boldToggle.checked;
-  const fontSpec = `${isBold ? "bold " : ""}${fontSize}px sans-serif`;
-  const qrPos = selectedQrPos();
-  const qrContent = qrTextInput.value.trim();
+/**
+ * Combine label content with the style settings shared by all labels.
+ *
+ * @param {string} text
+ * @param {string} qr
+ * @returns {LabelSpec}
+ */
+function labelSpec(text, qr) {
+  return {
+    text,
+    qr: qr.trim(),
+    qrPos: selectedQrPos(),
+    qrEc: selectedQrEc(),
+    fontSize: Math.max(8, parseInt(fontSizeInput.value, 10)),
+    bold: boldToggle.checked,
+    tapeMm: selectedTapeMm(),
+  };
+}
 
-  // ── Optionally render QR code ──
-  // The QR block is tapeDots wide (square). Within it the QR is padded by
-  // QR_MARGIN_FRAC on all four sides, so all margins are equal.
-  const qrPad = Math.round(tapeDots * QR_MARGIN_FRAC);
-  const qrDrawSize = tapeDots - 2 * qrPad; // QR pixel size on the label
-  const qrBlockW = tapeDots; // total width reserved for the QR block
-
-  let qrCanvas = null;
-  if (qrPos !== "off" && qrContent) {
-    try {
-      qrCanvas = await makeQrCanvas(qrContent, qrDrawSize, selectedQrEc());
-    } catch {
-      qrCanvas = null; // ignore invalid content
-    }
+/** The label to show in the preview for the current mode. */
+function currentSpec() {
+  if (isBatchMode()) {
+    const row = batchGrid.previewRow;
+    return labelSpec(row?.text ?? "Label Text", row?.qr ?? "");
   }
+  return labelSpec(labelTextarea.value || "Label Text", qrTextInput.value);
+}
 
-  // ── Measure text to determine canvas width ──
-  const probe = document.createElement("canvas").getContext("2d");
-  probe.font = fontSpec;
-  const lines = text.split("\n");
-  const lineHeight = Math.ceil(fontSize * 1.25);
+const measureCtx = document.createElement("canvas").getContext("2d");
+
+/** Compute label dimensions (in dots) without drawing anything. */
+function layoutLabel(spec) {
+  const tapeDots = (TAPE_CONFIG[spec.tapeMm] ?? TAPE_CONFIG[24]).dots;
+  const font = `${spec.bold ? "bold " : ""}${spec.fontSize}px sans-serif`;
+  const lines = spec.text.split("\n");
+  measureCtx.font = font;
   const textW = Math.max(
-    ...lines.map((l) => Math.ceil(probe.measureText(l).width)),
+    ...lines.map((l) => Math.ceil(measureCtx.measureText(l).width)),
   );
   const textAreaW = Math.max(
     textW + LABEL_H_PADDING_DOTS,
     LABEL_MIN_WIDTH_DOTS,
   );
-  const qrRightExtra = qrCanvas && qrPos === "right" ? 4 : 0;
-  const labelW = textAreaW + (qrCanvas ? qrBlockW : 0) + qrRightExtra;
-  const labelH = tapeDots;
+  const hasQr = spec.qrPos !== "off" && spec.qr !== "";
+  // The QR block is tapeDots wide (square).
+  const qrBlockW = hasQr ? tapeDots : 0;
+  const qrRightExtra = hasQr && spec.qrPos === "right" ? 4 : 0;
+  return {
+    font,
+    lines,
+    textAreaW,
+    hasQr,
+    qrBlockW,
+    width: textAreaW + qrBlockW + qrRightExtra,
+    height: tapeDots,
+  };
+}
+
+/**
+ * Draw a label onto a new canvas at native print resolution.
+ *
+ * @param {LabelSpec} spec
+ * @returns {Promise<HTMLCanvasElement>}
+ * @throws If the QR code cannot be generated (e.g. too much content).
+ */
+async function drawLabel(spec) {
+  const { font, lines, textAreaW, hasQr, qrBlockW, width, height } =
+    layoutLabel(spec);
+
+  // Within its block the QR is padded by QR_MARGIN_FRAC on all four sides,
+  // so all margins are equal.
+  const qrPad = Math.round(height * QR_MARGIN_FRAC);
+  const qrDrawSize = height - 2 * qrPad;
+  const qrCanvas = hasQr
+    ? await makeQrCanvas(spec.qr, qrDrawSize, spec.qrEc)
+    : null;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+
+  // White background
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+
+  let textOffsetX = 0;
+  if (qrCanvas) {
+    const qrBlockX = spec.qrPos === "left" ? 0 : textAreaW;
+    ctx.drawImage(qrCanvas, qrBlockX + qrPad, qrPad, qrDrawSize, qrDrawSize);
+    if (spec.qrPos === "left") textOffsetX = qrBlockW;
+  }
+
+  // Black text, centred in the text area
+  ctx.font = font;
+  ctx.fillStyle = "#000000";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  const lineHeight = Math.ceil(spec.fontSize * 1.25);
+  const startY = (height - lines.length * lineHeight) / 2 + lineHeight / 2;
+  const textCentreX = textOffsetX + textAreaW / 2;
+  for (let i = 0; i < lines.length; i++) {
+    ctx.fillText(lines[i], textCentreX, startY + i * lineHeight);
+  }
+
+  return canvas;
+}
+
+/** Like drawLabel(), but leaves out a QR code that cannot be generated. */
+async function drawLabelLenient(spec) {
+  try {
+    return await drawLabel(spec);
+  } catch {
+    return drawLabel({ ...spec, qr: "" });
+  }
+}
+
+const dotsToMm = (dots) => Math.round((dots * 25.4) / PRINT_DPI);
+
+/** Label length on the tape, including the margins added by the printer. */
+const tapeLength = (widthDots) => widthDots + 2 * MARGIN_DOTS;
+
+let renderSeq = 0;
+
+/** Render the current label into the preview. */
+async function renderLabel() {
+  const seq = ++renderSeq;
+  const spec = currentSpec();
+  const label = await drawLabelLenient(spec);
+  if (seq !== renderSeq) return; // superseded by a newer render
 
   // ── Update dimension display ──
-  const labelLengthMm = Math.round((labelW * 25.4) / PRINT_DPI);
   if (scaleInfoEl) {
     scaleInfoEl.innerHTML = `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
          <path d="M3 12h18M3 12l4-4M3 12l4 4M21 12l-4-4M21 12l-4 4"/>
        </svg>
-       <span>${labelLengthMm}&thinsp;×&thinsp;${tapeMm}&thinsp;mm</span>`;
+       <span>${dotsToMm(tapeLength(label.width))}&thinsp;×&thinsp;${spec.tapeMm}&thinsp;mm</span>`;
   }
 
-  // ── Draw on the hidden render canvas ──
-  renderCanvas.width = labelW;
-  renderCanvas.height = labelH;
-
-  const ctx = renderCanvas.getContext("2d");
-
-  // White background
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, labelW, labelH);
-
-  // Place QR code: draw at (qrX + qrPad, qrPad) scaled to qrDrawSize×qrDrawSize
-  // so all four margins equal qrPad pixels.
-  let textOffsetX = 0;
-  if (qrCanvas) {
-    const qrBlockX = qrPos === "left" ? 0 : textAreaW;
-    ctx.drawImage(qrCanvas, qrBlockX + qrPad, qrPad, qrDrawSize, qrDrawSize);
-    if (qrPos === "left") textOffsetX = qrBlockW;
-  }
-
-  // Black text, centred in the text area
-  ctx.font = fontSpec;
-  ctx.fillStyle = "#000000";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-
-  const totalTextH = lines.length * lineHeight;
-  const startY = (labelH - totalTextH) / 2 + lineHeight / 2;
-  const textCentreX = textOffsetX + textAreaW / 2;
-
-  for (let i = 0; i < lines.length; i++) {
-    ctx.fillText(lines[i], textCentreX, startY + i * lineHeight);
-  }
+  renderCanvas.width = label.width;
+  renderCanvas.height = label.height;
+  renderCanvas.getContext("2d").drawImage(label, 0, 0);
 
   updatePreview();
 }
@@ -423,6 +574,7 @@ function saveSettings() {
   const checkedPill = document.querySelector('input[name="tape-size"]:checked');
   const checkedQr = document.querySelector('input[name="qr-pos"]:checked');
   const settings = {
+    mode: isBatchMode() ? "batch" : "single",
     text: labelTextarea.value,
     fontSize: fontSizeInput.value,
     bold: boldToggle.checked,
@@ -433,7 +585,6 @@ function saveSettings() {
     qrPos: checkedQr?.value ?? "off",
     qrText: qrTextInput.value,
     qrEc: selectedQrEc(),
-    btHelpHidden: btHelpBox.classList.contains("hidden"),
   };
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -452,6 +603,9 @@ function loadSettings() {
     return;
   }
 
+  if (settings.mode !== undefined) {
+    for (const p of modePills) p.checked = p.value === settings.mode;
+  }
   if (settings.text !== undefined) labelTextarea.value = settings.text;
   if (settings.fontSize !== undefined) {
     fontSizeInput.value = settings.fontSize;
@@ -475,37 +629,179 @@ function loadSettings() {
   if (settings.qrEc !== undefined) {
     for (const p of qrEcPills) p.checked = p.value === settings.qrEc;
   }
-  if (settings.btHelpHidden) btHelpBox.classList.add("hidden");
 }
 
 // Restore saved settings before the first render.
 loadSettings();
 
-// ─── Language switcher ──────────────────────────────────────────────────────
+// ─── Batch mode ──────────────────────────────────────────────────────────────
 
-/** Reflect the active locale in the flag buttons via aria-pressed. */
-function updateLangButtons() {
-  const active = getLocale();
-  langEnBtn.setAttribute("aria-pressed", String(active === "en"));
-  langDeBtn.setAttribute("aria-pressed", String(active === "de"));
+const batchGrid = new BatchGrid(
+  /** @type {HTMLTableSectionElement} */ (
+    document.getElementById("batch-body")
+  ),
+  () => scheduleRender(),
+);
+
+/** Show the controls of the active mode and refresh the batch summary. */
+function updateBatchUi() {
+  const batch = isBatchMode();
+  batchSection.classList.toggle("hidden", !batch);
+  for (const el of document.querySelectorAll(".single-only")) {
+    el.classList.toggle("hidden", batch);
+  }
+  updatePrintButtonText();
+  updateActionButtons();
+  if (!batch) return;
+
+  const labels = batchGrid.labels;
+  const lengthDots = labels.reduce(
+    (sum, row) =>
+      sum +
+      tapeLength(layoutLabel(labelSpec(row.text, row.qr)).width) * row.copies,
+    0,
+  );
+  batchSummary.textContent = t("batch.summary", {
+    rows: labels.length,
+    count: batchCount(),
+    length: dotsToMm(lengthDots),
+  });
+  batchQrWarning.classList.toggle(
+    "hidden",
+    selectedQrPos() !== "off" || !labels.some((row) => row.qr.trim()),
+  );
+  batchCutWarning.classList.toggle(
+    "hidden",
+    halfCutInput.checked || halfCutInput.disabled || batchCount() < 2,
+  );
+  batchChainWarning.classList.toggle("hidden", !chainInput.checked);
 }
 
-langEnBtn.addEventListener("click", () => setLocale("en"));
-langDeBtn.addEventListener("click", () => setLocale("de"));
-document.addEventListener("localechange", updateLangButtons);
+for (const p of modePills) {
+  p.addEventListener("change", () => {
+    saveSettings();
+    scheduleRender();
+  });
+}
 
-// ─── Bluetooth help box ───────────────────────────────────────────────────────
+const importFileInput = /** @type {HTMLInputElement} */ (
+  document.getElementById("import-file")
+);
 
-btHelpDismiss.addEventListener("click", () => {
-  btHelpBox.classList.add("hidden");
-  saveSettings();
+document.getElementById("batch-import").addEventListener("click", () => {
+  importFileInput.value = ""; // allow picking the same file again
+  importFileInput.click();
 });
 
-btHelpShow.addEventListener("click", () => {
-  btHelpBox.classList.remove("hidden");
-  btHelpBox.scrollIntoView({ behavior: "smooth", block: "start" });
-  saveSettings();
+/**
+ * Read sheets and let the user choose what to add to the list.
+ *
+ * @param {Promise<import("./import.js").Sheet[]>} reading
+ * @returns {Promise<string|null>} error text, or null on success
+ */
+async function importSheets(reading) {
+  try {
+    const sheets = await reading;
+    openImportDialog(sheets, batchGrid.labels.length > 0, (rows, replace) => {
+      batchGrid.addRows(rows, replace);
+      log("ok", `Imported ${rows.length} rows`);
+    });
+    return null;
+  } catch (err) {
+    const msg =
+      err instanceof ImportError ? t(`import.${err.code}`) : err.message;
+    log("error", "Import failed:", msg);
+    return t("import.error", { msg });
+  }
+}
+
+importFileInput.addEventListener("change", async () => {
+  const [file] = importFileInput.files;
+  if (!file) return;
+  const error = await importSheets(readSheets(file, file.name));
+  if (error) showToast(error, "error");
 });
+
+// Google Sheets: the link is remembered, so an updated list is quick to reload.
+const GOOGLE_LINK_KEY = "ptouch_google_link";
+const googleDialog = /** @type {HTMLDialogElement} */ (
+  document.getElementById("google-dialog")
+);
+const googleLink = /** @type {HTMLInputElement} */ (
+  document.getElementById("google-link")
+);
+const googleError = /** @type {HTMLParagraphElement} */ (
+  document.getElementById("google-error")
+);
+const googleOkBtn = /** @type {HTMLButtonElement} */ (
+  document.getElementById("google-ok")
+);
+
+document.getElementById("batch-google").addEventListener("click", () => {
+  googleLink.value = localStorage.getItem(GOOGLE_LINK_KEY) ?? "";
+  googleError.textContent = "";
+  googleDialog.showModal();
+  googleLink.select();
+});
+
+document
+  .getElementById("google-cancel")
+  .addEventListener("click", () => googleDialog.close());
+
+document.getElementById("google-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const link = googleLink.value.trim();
+  googleError.textContent = "";
+  googleOkBtn.disabled = true;
+  const sheets = readGoogleSheets(link);
+  const error = await importSheets(
+    sheets.then((result) => {
+      // Closed while loading: the user changed their mind.
+      if (!googleDialog.open) throw new ImportError("cancelled");
+      googleDialog.close();
+      return result;
+    }),
+  );
+  googleOkBtn.disabled = false;
+  if (error) googleError.textContent = error;
+  else localStorage.setItem(GOOGLE_LINK_KEY, link);
+});
+
+document.getElementById("batch-clear").addEventListener("click", () => {
+  if (confirm(t("batch.clear_confirm"))) batchGrid.clear();
+});
+
+// ─── Language switcher ──────────────────────────────────────────────────────
+
+for (const [code, name] of getLocales()) {
+  langSelect.add(new Option(name, code));
+}
+langSelect.value = getLocale();
+langSelect.addEventListener("change", () => setLocale(langSelect.value));
+
+// ─── Connection help ─────────────────────────────────────────────────────────
+
+/** Operating system as used for the help texts. */
+const OS = /Windows/.test(navigator.userAgent)
+  ? "windows"
+  : /Mac OS/.test(navigator.userAgent)
+    ? "mac"
+    : "linux";
+
+for (const el of btHelpBox.querySelectorAll("[data-bt-help]")) {
+  el.dataset.i18nHtml = `bt_help.${OS}.${el.dataset.btHelp}`;
+}
+
+function toggleHelp(show) {
+  btHelpBox.classList.toggle("hidden", !show);
+  btHelpShow.setAttribute("aria-expanded", String(show));
+  if (show) btHelpBox.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+btHelpShow.addEventListener("click", () =>
+  toggleHelp(btHelpBox.classList.contains("hidden")),
+);
+btHelpDismiss.addEventListener("click", () => toggleHelp(false));
 
 // ─── UI event listeners ───────────────────────────────────────────────────────
 
@@ -547,8 +843,14 @@ copiesInput.addEventListener("change", () => {
   saveSettings();
 });
 
-halfCutInput.addEventListener("change", saveSettings);
-chainInput.addEventListener("change", saveSettings);
+halfCutInput.addEventListener("change", () => {
+  saveSettings();
+  updateBatchUi();
+});
+chainInput.addEventListener("change", () => {
+  saveSettings();
+  updateBatchUi();
+});
 
 for (const p of qrPosPills) {
   p.addEventListener("change", () => {
@@ -577,67 +879,231 @@ resizeObserver.observe(document.getElementById("preview-area"));
 
 // ─── Print ────────────────────────────────────────────────────────────────────
 
+/** True while a print job is being sent. */
+let printing = false;
+let stopRequested = false;
+
+/** Enable or disable the printer actions for the current state. */
+function updateActionButtons() {
+  const ready = _connectionStatus === "connected" && !printing && !querying;
+  printBtn.disabled = !ready || (isBatchMode() && !batchGrid.labels.length);
+  cutBtn.disabled = !ready;
+  queryBtn.disabled = !ready;
+}
+
+/** Number of labels the batch will produce, including copies. */
+function batchCount() {
+  return batchGrid.labels.reduce((sum, row) => sum + row.copies, 0);
+}
+
+function updatePrintButtonText() {
+  if (printing) return; // progress text is managed by the running job
+  printBtn.textContent = isBatchMode()
+    ? t("print.print_batch_btn", { count: batchCount() })
+    : t("print.print_btn");
+}
+
+/** The saved choice is kept, but ignored on printers without half cutter. */
+function useHalfCut() {
+  return halfCutInput.checked && !halfCutInput.disabled;
+}
+
+function jobSettings() {
+  return {
+    tapeMm: selectedTapeMm(),
+    halfCut: useHalfCut(),
+    chain: chainInput.checked,
+  };
+}
+
+async function printSingle() {
+  const settings = {
+    ...jobSettings(),
+    copies: clampCopies(copiesInput.value),
+  };
+  const label = await drawLabelLenient(currentSpec());
+  const buffer = buildPrintJob(label, settings);
+  log(
+    "info",
+    `Sending print job: ${buffer.length} bytes, ${settings.copies} cop${settings.copies === 1 ? "y" : "ies"}, tape ${settings.tapeMm}mm`,
+  );
+
+  // Hex dump: first 64 bytes help verify the command sequence
+  const hexDump = Array.from(buffer.slice(0, 64))
+    .map((b) => b.toString(16).toUpperCase().padStart(2, "0"))
+    .reduce((acc, h, i) => acc + h + (i % 16 === 15 ? "\n" : " "), "");
+  log("info", `Job header (first 64 bytes):\n${hexDump.trimEnd()}`);
+
+  await serial.sendData(buffer);
+
+  showToast(t("toast.print_sent"), "success");
+  log("ok", "Print job sent.");
+}
+
+async function printBatch() {
+  const settings = jobSettings();
+  const total = batchCount();
+
+  // Render everything up front: a bad row must not leave a half-printed batch.
+  const specs = batchGrid.labels.map((row) => ({
+    ...row,
+    spec: labelSpec(row.text, row.qr),
+  }));
+  const labels = [];
+  for (const { spec, copies, number } of specs) {
+    try {
+      labels.push({ canvas: await drawLabel(spec), copies });
+    } catch (err) {
+      throw new Error(t("batch.qr_error", { row: number, msg: err.message }));
+    }
+  }
+
+  log("info", `Sending batch: ${total} labels, tape ${settings.tapeMm}mm`);
+  let sent = 0;
+  for (const buffer of buildSeries(labels, settings)) {
+    if (stopRequested) break;
+    printBtn.textContent = t("print.progress", { current: sent + 1, total });
+    await serial.sendData(buffer);
+    sent++;
+    log("info", `Label ${sent}/${total} sent (${buffer.length} bytes)`);
+  }
+
+  if (sent < total) {
+    // The last label sent expects a successor, so cut the strip off explicitly.
+    if (sent > 0 && !settings.chain) {
+      await serial.sendData(buildCutJob(settings.tapeMm));
+    }
+    log("warn", `Batch stopped after ${sent}/${total} labels.`);
+    showToast(t("toast.batch_stopped", { sent, total }));
+    return;
+  }
+  log("ok", "Batch sent.");
+  showToast(t("toast.batch_sent", { count: total }), "success");
+}
+
 printBtn.addEventListener("click", async () => {
   if (!serial.isConnected()) {
     showToast(t("toast.not_connected"), "error");
     return;
   }
 
-  printBtn.disabled = true;
+  const batch = isBatchMode();
+  printing = true;
+  stopRequested = false;
+  updateActionButtons();
+  connectBtn.disabled = true; // disconnecting would truncate the job
   printBtn.textContent = t("print.printing");
+  stopBtn.disabled = false;
+  stopBtn.classList.toggle("hidden", !batch);
 
   try {
-    renderLabel(); // ensure latest render
-
-    const settings = {
-      tapeMm: selectedTapeMm(),
-      halfCut: halfCutInput.checked,
-      chain: chainInput.checked,
-      copies: clampCopies(parseInt(copiesInput.value, 10)),
-    };
-
-    const buffer = buildPrintJob(renderCanvas, settings);
-    log(
-      "info",
-      `Sending print job: ${buffer.length} bytes, ${settings.copies} cop${settings.copies === 1 ? "y" : "ies"}, tape ${settings.tapeMm}mm`,
-    );
-
-    // Hex dump: first 64 bytes help verify the command sequence
-    const hexDump = Array.from(buffer.slice(0, 64))
-      .map((b) => b.toString(16).toUpperCase().padStart(2, "0"))
-      .reduce((acc, h, i) => acc + h + (i % 16 === 15 ? "\n" : " "), "");
-    log("info", `Job header (first 64 bytes):\n${hexDump.trimEnd()}`);
-
-    await serial.sendData(buffer);
-
-    showToast(t("toast.print_sent"), "success");
-    log("ok", "Print job sent.");
-    printBtn.textContent = t("print.print_btn");
+    await (batch ? printBatch() : printSingle());
   } catch (err) {
     console.error("Print failed:", err);
     log("error", "Print failed:", err.message);
     showToast(t("toast.print_error", { msg: err.message }), "error");
-    printBtn.textContent = t("print.print_btn");
   } finally {
-    printBtn.disabled = false;
+    printing = false;
+    connectBtn.disabled = false;
+    stopBtn.classList.add("hidden");
+    updateActionButtons();
+    updatePrintButtonText();
   }
+});
+
+stopBtn.addEventListener("click", () => {
+  stopRequested = true;
+  stopBtn.disabled = true;
 });
 
 // ─── Query tape info ──────────────────────────────────────────────────────────
 
-queryBtn.addEventListener("click", async () => {
-  if (!serial.isConnected()) {
-    showToast(t("toast.not_connected"), "error");
-    return;
-  }
+/** Show what is known about the connected printer. */
+function updatePrinterUi() {
+  const connected = _connectionStatus === "connected";
+  const { model, status, checked } = printer;
+  const name = model?.name ?? serial.deviceName ?? t("status.connected");
+  if (connected) statusText.textContent = name;
 
-  queryBtn.disabled = true;
+  printerEmptyEl.classList.toggle("hidden", connected);
+  printerDetailsEl.classList.toggle("hidden", !connected);
+  printerDetailsEl.classList.toggle("grid", connected);
+  printerModelEl.textContent = name;
+  printerBatteryEl.textContent = batteryText(status?.battery) || "–";
+  tapeInfoEl.textContent = status ? tapeText(status) : "–";
+  printerCutterEl.textContent = cutterText(model);
+
+  halfCutInput.disabled = model?.halfCut === false;
+
+  const notes = connected && checked ? printerNotes() : [];
+  printerNotesEl.replaceChildren(
+    ...notes.map((note) => {
+      const li = document.createElement("li");
+      li.textContent = `⚠ ${note}`;
+      return li;
+    }),
+  );
+}
+
+function cutterText(model) {
+  if (!model) return "–";
+  if (!model.autoCut) return t("printer.cutter_manual");
+  return t(model.halfCut ? "printer.cutter_half" : "printer.cutter_full");
+}
+
+/** @returns {string} e.g. "🔋 3/4 ⚡", or "" if the printer does not say */
+function batteryText(battery) {
+  if (!battery) return "";
+  if (battery.level === null) return "🔌";
+  return `${battery.level ? "🔋" : "🪫"} ${battery.level}/4${battery.ac ? " ⚡" : ""}`;
+}
+
+function tapeText({ tapeWidthMm, mediaType, tapeColor }) {
+  const type = tOr(`tape_types.${mediaType}`, mediaType);
+  const color = tOr(`tape_colors.${tapeColor}`, tapeColor);
+  return tapeWidthMm ? `${tapeWidthMm} mm • ${type} • ${color}` : type;
+}
+
+const errorText = (errors) =>
+  errors.map((name) => t(`printer_errors.${name}`)).join(", ");
+
+/** Errors and limitations of the connected printer. */
+function printerNotes() {
+  const { model, status } = printer;
+  const notes = [];
+  if (status?.errors.length)
+    notes.push(t("toast.printer_error", { msg: errorText(status.errors) }));
+  if (!model) {
+    notes.push(t("printer.unknown"));
+  } else if (model.support === "incompatible") {
+    notes.push(t("printer.incompatible", { model: model.name }));
+  } else {
+    if (model.support !== "tested")
+      notes.push(t("printer.untested", { model: model.name }));
+    if (!model.halfCut)
+      notes.push(t("printer.no_half_cut", { model: model.name }));
+    if (!model.autoCut)
+      notes.push(t("printer.manual_cut", { model: model.name }));
+  }
+  const width = status?.tapeWidthMm;
+  if (width && ![...tapePills].some((p) => p.value === String(width))) {
+    notes.push(t("printer.tape_width", { width }));
+  }
+  return notes;
+}
+
+/** Read model, battery, tape and errors from the printer. */
+async function queryPrinter() {
+  querying = true;
+  updateActionButtons();
   try {
     log("info", "Sending status request (ESC i S)…");
     await serial.sendData(buildStatusRequest());
-    // Pass 0x80 as headerByte so the reader skips any stale bytes in the
-    // receive buffer and syncs to the actual start of the status response.
-    const response = await serial.readResponse(32, 3000, 0x80);
+    const response = await serial.readFrame(
+      STATUS_HEADER,
+      STATUS_SIZE,
+      isStatusReply,
+    );
 
     const hex = Array.from(response)
       .map((b) => b.toString(16).toUpperCase().padStart(2, "0"))
@@ -645,37 +1111,46 @@ queryBtn.addEventListener("click", async () => {
       .trimEnd();
     log("info", `Status response (32 bytes):\n${hex}`);
 
-    const info = parseStatusResponse(response);
-    if (!info) {
-      log("warn", "Invalid status response — unexpected header bytes.");
-      showToast(t("toast.invalid_status"), "error");
-      return;
+    const status = parseStatusResponse(response);
+    printer.status = status;
+    printer.model = findModel(status.modelCode, serial.usbProductId);
+    log("ok", `Printer: ${printer.model?.name ?? "unknown model"}`);
+    log("ok", `Tape info: ${tapeText(status)}`);
+    if (status.errors.length) {
+      showToast(
+        t("toast.printer_error", { msg: errorText(status.errors) }),
+        "error",
+      );
     }
 
-    const errStr = info.errors ? ` ⚠ ${info.errors.join(", ")}` : "";
-    const label = `${info.tapeWidthMm} mm • ${info.mediaType} • ${info.tapeColor}${errStr}`;
-    tapeInfoEl.textContent = label;
-    tapeInfoEl.className = info.errors
-      ? "text-xs text-yellow-400 truncate"
-      : "text-xs text-green-400 truncate";
-    log("ok", `Tape info: ${label}`);
-    showToast(`Tape: ${label}`, "success");
-
-    // Auto-select matching tape width pill if present in TAPE_CONFIG
-    if (info.tapeWidthMm && TAPE_CONFIG[info.tapeWidthMm]) {
-      for (const pill of tapePills) {
-        if (parseInt(pill.value, 10) === info.tapeWidthMm) {
-          pill.checked = true;
-          scheduleRender();
-          break;
-        }
+    // Select the loaded tape width
+    for (const pill of tapePills) {
+      if (pill.value === String(status.tapeWidthMm)) {
+        pill.checked = true;
+        saveSettings();
       }
     }
+  } finally {
+    querying = false;
+    printer.checked = true;
+    updateActionButtons();
+    updatePrinterUi();
+    scheduleRender();
+  }
+}
+
+queryBtn.addEventListener("click", async () => {
+  if (!serial.isConnected()) {
+    showToast(t("toast.not_connected"), "error");
+    return;
+  }
+  try {
+    await queryPrinter();
+    if (!printer.status.errors.length)
+      showToast(tapeText(printer.status), "success");
   } catch (err) {
     log("error", "Query failed:", err.message);
     showToast(t("toast.query_error", { msg: err.message }), "error");
-  } finally {
-    queryBtn.disabled = false;
   }
 });
 
@@ -716,6 +1191,7 @@ function showToast(message, type = "info") {
     toast.id = "toast";
     toast.className =
       "fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-3 rounded-xl " +
+      "w-max max-w-[min(36rem,calc(100vw-2rem))] whitespace-pre-line " +
       "text-sm font-medium shadow-xl transition-all duration-300 z-50";
     document.body.appendChild(toast);
   }
@@ -741,14 +1217,16 @@ function showToast(message, type = "info") {
   toast.style.opacity = "1";
 
   clearTimeout(toastTimeout);
-  toastTimeout = setTimeout(() => {
-    toast.style.opacity = "0";
-  }, 3000);
+  toastTimeout = setTimeout(
+    () => {
+      toast.style.opacity = "0";
+    },
+    Math.max(3000, message.length * 60),
+  ); // longer texts take longer to read
 }
 
 // ─── Initialise ──────────────────────────────────────────────────────────────
 
 applyTranslations();
-updateLangButtons();
 serial.onStatusChange?.(_connectionStatus); // apply translated initial status
-renderLabel();
+scheduleRender();

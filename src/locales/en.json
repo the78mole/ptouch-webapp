@@ -1,25 +1,50 @@
 {
+  "language_name": "English",
   "header": {
     "connect": "Connect Printer",
     "disconnect": "Disconnect",
     "connecting": "Connecting\u2026",
     "log": "Log",
-    "help": "Help"
+    "help": "Help",
+    "language": "Language"
   },
   "status": {
     "disconnected": "Disconnected",
     "connected": "Connected",
     "reconnecting": "Reconnecting\u2026"
   },
+  "mode": {
+    "title": "Print mode",
+    "single": "Single label",
+    "batch": "Batch list"
+  },
   "preview": {
     "title": "Live Preview"
   },
   "bt_help": {
-    "title": "Bluetooth Connection (Linux)",
-    "step1": "Power on &amp; pair printer: <span class=\"font-mono text-blue-100\">bluetoothctl</span> &rarr; <span class=\"font-mono text-blue-100\">pair &lt;MAC&gt;</span>",
-    "step2": "Establish serial connection: <span class=\"font-mono text-blue-100\">sudo rfcomm connect 0 &lt;MAC&gt; 1</span> &nbsp;&mdash;&nbsp;or via GNOME Bluetooth &rsaquo; <em>Serial connect</em>",
-    "step3": "Click <strong class=\"text-blue-100\">Connect Printer</strong> in this app and select the entry <span class=\"font-mono text-blue-100\">/dev/rfcomm0</span> (or <span class=\"font-mono text-blue-100\">rfcomm1&hellip;</span>).",
-    "tip": "Tip: Pairing is needed only once &mdash; afterwards start from step&nbsp;2."
+    "open": "Connection help",
+    "close": "Close help",
+    "windows": {
+      "title": "Connecting over Bluetooth (Windows)",
+      "step1": "Switch the printer on and pair it under <strong class=\"text-blue-100\">Settings &rsaquo; Bluetooth &amp; devices &rsaquo; Add device</strong>.",
+      "step2": "Click <strong class=\"text-blue-100\">Connect Printer</strong> in this app and select the printer\u2019s <span class=\"font-mono text-blue-100\">COM</span> port.",
+      "step3": "If two ports are listed, only the outgoing one works. Windows shows which one it is under <strong class=\"text-blue-100\">More Bluetooth settings &rsaquo; COM Ports</strong>.",
+      "tip": "Tip: Pairing is needed only once. If connecting fails, check that the printer has not switched itself off."
+    },
+    "mac": {
+      "title": "Connecting over Bluetooth (macOS)",
+      "step1": "Switch the printer on and connect it under <strong class=\"text-blue-100\">System Settings &rsaquo; Bluetooth</strong>.",
+      "step2": "Click <strong class=\"text-blue-100\">Connect Printer</strong> in this app.",
+      "step3": "Select the entry with the name of the printer, e.g. <span class=\"font-mono text-blue-100\">PT-E560BT_xxxx</span>.",
+      "tip": "Tip: Pairing is needed only once. If connecting fails, check that the printer has not switched itself off."
+    },
+    "linux": {
+      "title": "Bluetooth Connection (Linux)",
+      "step1": "Power on &amp; pair printer: <span class=\"font-mono text-blue-100\">bluetoothctl</span> &rarr; <span class=\"font-mono text-blue-100\">pair &lt;MAC&gt;</span>",
+      "step2": "Establish serial connection: <span class=\"font-mono text-blue-100\">sudo rfcomm connect 0 &lt;MAC&gt; 1</span> &nbsp;&mdash;&nbsp;or via GNOME Bluetooth &rsaquo; <em>Serial connect</em>",
+      "step3": "Click <strong class=\"text-blue-100\">Connect Printer</strong> in this app and select the entry <span class=\"font-mono text-blue-100\">/dev/rfcomm0</span> (or <span class=\"font-mono text-blue-100\">rfcomm1&hellip;</span>).",
+      "tip": "Tip: Pairing is needed only once &mdash; afterwards start from step&nbsp;2."
+    }
   },
   "label": {
     "title": "Label Content",
@@ -34,12 +59,47 @@
     "qr_ec": "Error Correction",
     "qr_placeholder": "URL or text for QR code\u2026"
   },
+  "batch": {
+    "title": "Batch List",
+    "clear": "Clear list",
+    "clear_confirm": "Delete all rows from the list?",
+    "hint": "Type labels or paste cells from Excel, LibreOffice or Google Sheets. Enter = next row, Alt+Enter = line break. Font, tape and cut settings below apply to all labels.",
+    "col_text": "Text",
+    "col_qr": "QR code",
+    "col_copies": "Copies",
+    "delete_row": "Delete row",
+    "summary": "Rows: {{rows}} \u00b7 Labels including copies: {{count}} \u00b7 approx. {{length}} mm of tape",
+    "qr_off_warning": "QR code position is set to Off, so the QR code column will not be printed.",
+    "half_cut_off_warning": "Half-cut is off: the labels will come out as one strip without cuts between them.",
+    "qr_error": "Row {{row}}: QR code cannot be created ({{msg}})",
+    "chain_warning": "Chain Printing is on: the last label will stay in the printer until the next print or Cut."
+  },
+  "import": {
+    "button": "Import file",
+    "title": "Import labels",
+    "sheet": "Sheet",
+    "columns_hint": "Choose which column of the file to use for each field.",
+    "no_column": "\u2014 none \u2014",
+    "header": "First row contains column names",
+    "replace": "Replace the current list instead of adding to it",
+    "cancel": "Cancel",
+    "ok": "Import (rows: {{count}})",
+    "empty": "the file contains no data",
+    "old_xls": "old .xls files are not supported, save the file as .xlsx or .csv",
+    "error": "Import failed: {{msg}}",
+    "button_title": "CSV, Excel (.xlsx) or LibreOffice (.ods)",
+    "google_button": "Google Sheets",
+    "google_title": "Import from Google Sheets",
+    "google_hint": "In Google Sheets, click Share and set General access to \u201cAnyone with the link\u201d. Then paste the link here. Alternatively, copy the cells and paste them straight into the list; that works without sharing.",
+    "google_link": "Link to the spreadsheet",
+    "google_ok": "Load",
+    "google_bad_link": "this is not a link to a Google Sheets document",
+    "google_not_shared": "the document could not be loaded. Is it shared with \u201cAnyone with the link\u201d?",
+    "cancelled": "cancelled"
+  },
   "tape": {
     "title": "Tape & Print",
     "width": "Tape Width",
-    "not_queried": "Not queried",
-    "query_btn": "\ud83d\udd0d Query",
-    "query_title": "Read tape & media info from printer",
     "half_cut": "Half-Cut Between Labels",
     "half_cut_desc": "Partial cut for easy tear-off",
     "chain_print": "Chain Printing",
@@ -48,12 +108,34 @@
     "copies_dec_aria": "Decrease copies",
     "copies_inc_aria": "Increase copies"
   },
+  "printer": {
+    "title": "Printer",
+    "refresh": "Refresh",
+    "refresh_title": "Read model, battery and tape from the printer",
+    "not_connected": "No printer connected. Switch the printer on and click Connect Printer.",
+    "model": "Model",
+    "battery": "Battery",
+    "tape": "Loaded tape",
+    "cutter": "Cutter",
+    "cutter_half": "Automatic, with half cut",
+    "cutter_full": "Automatic, no half cut",
+    "cutter_manual": "Manual",
+    "unknown": "The printer model could not be identified. Half cut and automatic cutting may not work as expected.",
+    "untested": "This app has not been tested with the {{model}} yet. Try two labels first.",
+    "incompatible": "The {{model}} has a different print head (360 dpi) and is not supported. Labels will not print correctly.",
+    "no_half_cut": "The {{model}} has no half cutter: labels come out as one strip without cuts between them.",
+    "manual_cut": "The {{model}} has no automatic cutter: cut the tape with the lever on the printer.",
+    "tape_width": "The loaded {{width}} mm tape cannot be selected in this app."
+  },
   "print": {
     "print_btn": "\ud83d\udda8 Print Label",
     "printing": "\u23f3 Printing\u2026",
     "cut_btn": "\u2702 Cut",
     "cut_title": "Feed and cut tape (no printing)",
-    "web_serial_hint": "Web Serial requires <strong class=\"text-zinc-500\">HTTPS</strong> or <code class=\"text-zinc-500\">localhost</code> and Chrome / Edge / Opera."
+    "web_serial_hint": "Web Serial requires <strong class=\"text-zinc-500\">HTTPS</strong> or <code class=\"text-zinc-500\">localhost</code> and Chrome / Edge / Opera.",
+    "print_batch_btn": "\ud83d\udda8 Print batch (labels: {{count}})",
+    "progress": "\u23f3 Sending {{current}} / {{total}}\u2026",
+    "stop_btn": "\u25a0 Stop"
   },
   "log": {
     "title": "Debug Log",
@@ -65,8 +147,69 @@
     "print_error": "Print error: {{msg}}",
     "cut_sent": "Tape cut \u2713",
     "cut_error": "Cut error: {{msg}}",
-    "invalid_status": "Invalid status response",
     "query_error": "Query error: {{msg}}",
-    "connection_failed": "Connection failed: {{msg}}"
+    "connection_failed": "Connection failed: {{msg}}",
+    "batch_sent": "Batch sent: {{count}} labels \u2713",
+    "batch_stopped": "Stopped after {{sent}} of {{total}} labels",
+    "printer_error": "Printer reports: {{msg}}",
+    "open_failed": "Could not connect to the printer. Check that it is switched on (it turns itself off when idle), and that no other tab or program is using it. With Bluetooth, try the other port if the list shows two.",
+    "open_failed_linux": "On Linux, also check that you are in the \u201cdialout\u201d group and, for Bluetooth, that the printer is bound with rfcomm (see Help)."
+  },
+  "printer_errors": {
+    "no_media": "no tape",
+    "cutter_jam": "cutter jammed",
+    "weak_batteries": "battery almost empty",
+    "in_use": "printer in use",
+    "high_voltage": "wrong power adapter",
+    "wrong_media": "wrong tape",
+    "communication": "communication error",
+    "buffer_full": "buffer full",
+    "cover_open": "cover open",
+    "overheating": "overheated",
+    "system": "system error"
+  },
+  "tape_types": {
+    "0x00": "No tape",
+    "0x01": "Laminated",
+    "0x03": "Non-laminated",
+    "0x04": "Fabric",
+    "0x11": "Heat-shrink tube 2:1",
+    "0x14": "Flexible ID",
+    "0x15": "Satin",
+    "0x16": "Self-laminating",
+    "0x17": "Heat-shrink tube 3:1",
+    "0xff": "Incompatible tape"
+  },
+  "tape_colors": {
+    "0x01": "White",
+    "0x02": "Other color",
+    "0x03": "Clear",
+    "0x04": "Red",
+    "0x05": "Blue",
+    "0x06": "Yellow",
+    "0x07": "Green",
+    "0x08": "Black",
+    "0x09": "Clear (white text)",
+    "0x20": "Matte white",
+    "0x21": "Matte clear",
+    "0x22": "Matte silver",
+    "0x23": "Satin gold",
+    "0x24": "Satin silver",
+    "0x30": "Blue (D)",
+    "0x31": "Red (D)",
+    "0x40": "Fluorescent orange",
+    "0x41": "Fluorescent yellow",
+    "0x50": "Berry pink",
+    "0x51": "Light gray",
+    "0x52": "Lime green",
+    "0x60": "Yellow (F)",
+    "0x61": "Pink (F)",
+    "0x62": "Blue (F)",
+    "0x70": "White",
+    "0x90": "White",
+    "0x91": "Yellow",
+    "0xf0": "Cleaning tape",
+    "0xf1": "Stencil tape",
+    "0xff": "Incompatible"
   }
 }
