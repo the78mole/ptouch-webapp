@@ -22,11 +22,29 @@
     "title": "Vorschau"
   },
   "bt_help": {
-    "title": "Bluetooth-Verbindung (Linux)",
-    "step1": "Drucker einschalten &amp; pairen: <span class=\"font-mono text-blue-100\">bluetoothctl</span> &rarr; <span class=\"font-mono text-blue-100\">pair &lt;MAC&gt;</span>",
-    "step2": "Serielle Verbindung herstellen: <span class=\"font-mono text-blue-100\">sudo rfcomm connect 0 &lt;MAC&gt; 1</span> &nbsp;&mdash;&nbsp;oder via GNOME Bluetooth &rsaquo; <em>Serial verbinden</em>",
-    "step3": "In dieser App auf <strong class=\"text-blue-100\">Drucker verbinden</strong> klicken und den Eintrag <span class=\"font-mono text-blue-100\">/dev/rfcomm0</span> (oder <span class=\"font-mono text-blue-100\">rfcomm1&hellip;</span>) ausw&auml;hlen.",
-    "tip": "Tipp: Einmal pairen gen&uuml;gt &mdash; danach reicht ab Schritt&nbsp;2."
+    "open": "Hilfe zur Verbindung",
+    "close": "Hilfe schlie\u00dfen",
+    "windows": {
+      "title": "Verbindung \u00fcber Bluetooth (Windows)",
+      "step1": "Drucker einschalten und unter <strong class=\"text-blue-100\">Einstellungen &rsaquo; Bluetooth und Ger\u00e4te &rsaquo; Ger\u00e4t hinzuf\u00fcgen</strong> koppeln.",
+      "step2": "In dieser App auf <strong class=\"text-blue-100\">Drucker verbinden</strong> klicken und den <span class=\"font-mono text-blue-100\">COM</span>-Port des Druckers ausw\u00e4hlen.",
+      "step3": "Werden zwei Ports angezeigt, funktioniert nur der ausgehende. Welcher das ist, zeigt Windows unter <strong class=\"text-blue-100\">Weitere Bluetooth-Einstellungen &rsaquo; COM-Anschl\u00fcsse</strong>.",
+      "tip": "Tipp: Koppeln ist nur einmal n\u00f6tig. Wenn die Verbindung fehlschl\u00e4gt, pr\u00fcfen, ob sich der Drucker ausgeschaltet hat."
+    },
+    "mac": {
+      "title": "Verbindung \u00fcber Bluetooth (macOS)",
+      "step1": "Drucker einschalten und unter <strong class=\"text-blue-100\">Systemeinstellungen &rsaquo; Bluetooth</strong> verbinden.",
+      "step2": "In dieser App auf <strong class=\"text-blue-100\">Drucker verbinden</strong> klicken.",
+      "step3": "Den Eintrag mit dem Namen des Druckers ausw\u00e4hlen, z.&nbsp;B. <span class=\"font-mono text-blue-100\">PT-E560BT_xxxx</span>.",
+      "tip": "Tipp: Koppeln ist nur einmal n\u00f6tig. Wenn die Verbindung fehlschl\u00e4gt, pr\u00fcfen, ob sich der Drucker ausgeschaltet hat."
+    },
+    "linux": {
+      "title": "Bluetooth-Verbindung (Linux)",
+      "step1": "Drucker einschalten &amp; pairen: <span class=\"font-mono text-blue-100\">bluetoothctl</span> &rarr; <span class=\"font-mono text-blue-100\">pair &lt;MAC&gt;</span>",
+      "step2": "Serielle Verbindung herstellen: <span class=\"font-mono text-blue-100\">sudo rfcomm connect 0 &lt;MAC&gt; 1</span> &nbsp;&mdash;&nbsp;oder via GNOME Bluetooth &rsaquo; <em>Serial verbinden</em>",
+      "step3": "In dieser App auf <strong class=\"text-blue-100\">Drucker verbinden</strong> klicken und den Eintrag <span class=\"font-mono text-blue-100\">/dev/rfcomm0</span> (oder <span class=\"font-mono text-blue-100\">rfcomm1&hellip;</span>) ausw&auml;hlen.",
+      "tip": "Tipp: Einmal pairen gen&uuml;gt &mdash; danach reicht ab Schritt&nbsp;2."
+    }
   },
   "label": {
     "title": "Etikett-Inhalt",
@@ -127,5 +145,62 @@
     "printer_error": "Drucker meldet: {{msg}}",
     "open_failed": "Verbindung zum Drucker nicht m\u00f6glich. Ist er eingeschaltet (er schaltet sich bei Nichtbenutzung selbst aus) und wird er nicht von einem anderen Tab oder Programm verwendet? Bei Bluetooth den anderen Port versuchen, falls zwei angezeigt werden.",
     "open_failed_linux": "Unter Linux au\u00dferdem pr\u00fcfen, ob Sie in der Gruppe \u201edialout\u201c sind und der Drucker bei Bluetooth mit rfcomm verbunden ist (siehe Hilfe)."
+  },
+  "printer_errors": {
+    "no_media": "kein Band",
+    "cutter_jam": "Schneider blockiert",
+    "weak_batteries": "Batterie fast leer",
+    "in_use": "Drucker in Benutzung",
+    "high_voltage": "falsches Netzteil",
+    "wrong_media": "falsches Band",
+    "communication": "Kommunikationsfehler",
+    "buffer_full": "Puffer voll",
+    "cover_open": "Abdeckung offen",
+    "overheating": "\u00fcberhitzt",
+    "system": "Systemfehler"
+  },
+  "tape_types": {
+    "0x00": "Kein Band",
+    "0x01": "Laminiert",
+    "0x03": "Nicht laminiert",
+    "0x04": "Textilband",
+    "0x11": "Schrumpfschlauch 2:1",
+    "0x14": "Flexi-Tape",
+    "0x15": "Satinband",
+    "0x16": "Selbstlaminierend",
+    "0x17": "Schrumpfschlauch 3:1",
+    "0xff": "Nicht kompatibles Band"
+  },
+  "tape_colors": {
+    "0x01": "Wei\u00df",
+    "0x02": "Andere Farbe",
+    "0x03": "Transparent",
+    "0x04": "Rot",
+    "0x05": "Blau",
+    "0x06": "Gelb",
+    "0x07": "Gr\u00fcn",
+    "0x08": "Schwarz",
+    "0x09": "Transparent (wei\u00dfe Schrift)",
+    "0x20": "Mattwei\u00df",
+    "0x21": "Matt transparent",
+    "0x22": "Mattsilber",
+    "0x23": "Satingold",
+    "0x24": "Satinsilber",
+    "0x30": "Blau (D)",
+    "0x31": "Rot (D)",
+    "0x40": "Neonorange",
+    "0x41": "Neongelb",
+    "0x50": "Beerenrosa",
+    "0x51": "Hellgrau",
+    "0x52": "Limettengr\u00fcn",
+    "0x60": "Gelb (F)",
+    "0x61": "Rosa (F)",
+    "0x62": "Blau (F)",
+    "0x70": "Wei\u00df",
+    "0x90": "Wei\u00df",
+    "0x91": "Gelb",
+    "0xf0": "Reinigungsband",
+    "0xf1": "Schablonenband",
+    "0xff": "Nicht kompatibel"
   }
 }

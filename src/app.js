@@ -17,6 +17,7 @@ import {
   getLocale,
   getLocales,
   setLocale,
+  tOr,
   applyTranslations,
 } from "./i18n.js";
 import {
@@ -44,8 +45,9 @@ const LABEL_MIN_WIDTH_DOTS = 40;
 // ─── App version (injected at build time by vite.config.js define) ───────────
 /* global __APP_VERSION__, __APP_BUILD_DATE__ */
 
-document.getElementById("app-version").textContent =
-  `${__APP_VERSION__} · ${__APP_BUILD_DATE__}`;
+for (const el of document.querySelectorAll(".app-version")) {
+  el.textContent = `${__APP_VERSION__} · ${__APP_BUILD_DATE__}`;
+}
 
 // ─── Serial manager ─────────────────────────────────────────────────────────
 
@@ -328,8 +330,10 @@ connectBtn.addEventListener("click", async () => {
 
 /** What to check when the port does not open, for the user's system. */
 function openErrorText() {
-  const isLinux = /Linux/.test(navigator.userAgent);
-  return [t("toast.open_failed"), isLinux && t("toast.open_failed_linux")]
+  return [
+    t("toast.open_failed"),
+    OS === "linux" && t("toast.open_failed_linux"),
+  ]
     .filter(Boolean)
     .join("\n\n");
 }
@@ -581,7 +585,6 @@ function saveSettings() {
     qrPos: checkedQr?.value ?? "off",
     qrText: qrTextInput.value,
     qrEc: selectedQrEc(),
-    btHelpHidden: btHelpBox.classList.contains("hidden"),
   };
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -626,7 +629,6 @@ function loadSettings() {
   if (settings.qrEc !== undefined) {
     for (const p of qrEcPills) p.checked = p.value === settings.qrEc;
   }
-  if (settings.btHelpHidden) btHelpBox.classList.add("hidden");
 }
 
 // Restore saved settings before the first render.
@@ -719,18 +721,29 @@ for (const [code, name] of getLocales()) {
 langSelect.value = getLocale();
 langSelect.addEventListener("change", () => setLocale(langSelect.value));
 
-// ─── Bluetooth help box ───────────────────────────────────────────────────────
+// ─── Connection help ─────────────────────────────────────────────────────────
 
-btHelpDismiss.addEventListener("click", () => {
-  btHelpBox.classList.add("hidden");
-  saveSettings();
-});
+/** Operating system as used for the help texts. */
+const OS = /Windows/.test(navigator.userAgent)
+  ? "windows"
+  : /Mac OS/.test(navigator.userAgent)
+    ? "mac"
+    : "linux";
 
-btHelpShow.addEventListener("click", () => {
-  btHelpBox.classList.remove("hidden");
-  btHelpBox.scrollIntoView({ behavior: "smooth", block: "start" });
-  saveSettings();
-});
+for (const el of btHelpBox.querySelectorAll("[data-bt-help]")) {
+  el.dataset.i18nHtml = `bt_help.${OS}.${el.dataset.btHelp}`;
+}
+
+function toggleHelp(show) {
+  btHelpBox.classList.toggle("hidden", !show);
+  btHelpShow.setAttribute("aria-expanded", String(show));
+  if (show) btHelpBox.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+btHelpShow.addEventListener("click", () =>
+  toggleHelp(btHelpBox.classList.contains("hidden")),
+);
+btHelpDismiss.addEventListener("click", () => toggleHelp(false));
 
 // ─── UI event listeners ───────────────────────────────────────────────────────
 
@@ -988,17 +1001,20 @@ function batteryText(battery) {
 }
 
 function tapeText({ tapeWidthMm, mediaType, tapeColor }) {
-  return tapeWidthMm
-    ? `${tapeWidthMm} mm • ${mediaType} • ${tapeColor}`
-    : mediaType;
+  const type = tOr(`tape_types.${mediaType}`, mediaType);
+  const color = tOr(`tape_colors.${tapeColor}`, tapeColor);
+  return tapeWidthMm ? `${tapeWidthMm} mm • ${type} • ${color}` : type;
 }
+
+const errorText = (errors) =>
+  errors.map((name) => t(`printer_errors.${name}`)).join(", ");
 
 /** Errors and limitations of the connected printer. */
 function printerNotes() {
   const { model, status } = printer;
   const notes = [];
   if (status?.errors.length)
-    notes.push(t("toast.printer_error", { msg: status.errors.join(", ") }));
+    notes.push(t("toast.printer_error", { msg: errorText(status.errors) }));
   if (!model) {
     notes.push(t("printer.unknown"));
   } else if (model.support === "incompatible") {
@@ -1044,7 +1060,7 @@ async function queryPrinter() {
     log("ok", `Tape info: ${tapeText(status)}`);
     if (status.errors.length) {
       showToast(
-        t("toast.printer_error", { msg: status.errors.join(", ") }),
+        t("toast.printer_error", { msg: errorText(status.errors) }),
         "error",
       );
     }

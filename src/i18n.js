@@ -19,13 +19,18 @@
 
 import en from "./locales/en.json";
 import de from "./locales/de.json";
+import pl from "./locales/pl.json";
 
-const LOCALES = { en, de };
+const LOCALES = { en, de, pl };
 const STORAGE_KEY = "ptouch-lang";
 const FALLBACK = "en";
 
-let _locale = localStorage.getItem(STORAGE_KEY) ?? FALLBACK;
-if (!LOCALES[_locale]) _locale = FALLBACK;
+// The saved choice, or else the first browser language that is available.
+let _locale =
+  [
+    localStorage.getItem(STORAGE_KEY),
+    ...navigator.languages.map((lang) => lang.split("-")[0]),
+  ].find((lang) => Object.hasOwn(LOCALES, lang)) ?? FALLBACK;
 
 // ─── Core API ────────────────────────────────────────────────────────────────
 
@@ -53,7 +58,13 @@ export function t(key, vars) {
   return str;
 }
 
-/** Return the currently active locale code ('en' | 'de' | …). */
+/** Like t(), but returns `fallback` when there is no translation. */
+export function tOr(key, fallback) {
+  const str = t(key);
+  return str === key ? fallback : str;
+}
+
+/** Return the currently active locale code ('en' | 'pl' | …). */
 export function getLocale() {
   return _locale;
 }
@@ -67,7 +78,7 @@ export function getLocales() {
  * Switch locale, persist the choice and refresh all translated DOM nodes.
  * Dispatches a 'localechange' CustomEvent so callers can update dynamic text.
  *
- * @param {string} lang  e.g. 'en' or 'de'
+ * @param {string} lang  e.g. 'en' or 'pl'
  */
 export function setLocale(lang) {
   if (!LOCALES[lang] || lang === _locale) return;

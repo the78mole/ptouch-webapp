@@ -22,11 +22,29 @@
     "title": "Live Preview"
   },
   "bt_help": {
-    "title": "Bluetooth Connection (Linux)",
-    "step1": "Power on &amp; pair printer: <span class=\"font-mono text-blue-100\">bluetoothctl</span> &rarr; <span class=\"font-mono text-blue-100\">pair &lt;MAC&gt;</span>",
-    "step2": "Establish serial connection: <span class=\"font-mono text-blue-100\">sudo rfcomm connect 0 &lt;MAC&gt; 1</span> &nbsp;&mdash;&nbsp;or via GNOME Bluetooth &rsaquo; <em>Serial connect</em>",
-    "step3": "Click <strong class=\"text-blue-100\">Connect Printer</strong> in this app and select the entry <span class=\"font-mono text-blue-100\">/dev/rfcomm0</span> (or <span class=\"font-mono text-blue-100\">rfcomm1&hellip;</span>).",
-    "tip": "Tip: Pairing is needed only once &mdash; afterwards start from step&nbsp;2."
+    "open": "Connection help",
+    "close": "Close help",
+    "windows": {
+      "title": "Connecting over Bluetooth (Windows)",
+      "step1": "Switch the printer on and pair it under <strong class=\"text-blue-100\">Settings &rsaquo; Bluetooth &amp; devices &rsaquo; Add device</strong>.",
+      "step2": "Click <strong class=\"text-blue-100\">Connect Printer</strong> in this app and select the printer\u2019s <span class=\"font-mono text-blue-100\">COM</span> port.",
+      "step3": "If two ports are listed, only the outgoing one works. Windows shows which one it is under <strong class=\"text-blue-100\">More Bluetooth settings &rsaquo; COM Ports</strong>.",
+      "tip": "Tip: Pairing is needed only once. If connecting fails, check that the printer has not switched itself off."
+    },
+    "mac": {
+      "title": "Connecting over Bluetooth (macOS)",
+      "step1": "Switch the printer on and connect it under <strong class=\"text-blue-100\">System Settings &rsaquo; Bluetooth</strong>.",
+      "step2": "Click <strong class=\"text-blue-100\">Connect Printer</strong> in this app.",
+      "step3": "Select the entry with the name of the printer, e.g. <span class=\"font-mono text-blue-100\">PT-E560BT_xxxx</span>.",
+      "tip": "Tip: Pairing is needed only once. If connecting fails, check that the printer has not switched itself off."
+    },
+    "linux": {
+      "title": "Bluetooth Connection (Linux)",
+      "step1": "Power on &amp; pair printer: <span class=\"font-mono text-blue-100\">bluetoothctl</span> &rarr; <span class=\"font-mono text-blue-100\">pair &lt;MAC&gt;</span>",
+      "step2": "Establish serial connection: <span class=\"font-mono text-blue-100\">sudo rfcomm connect 0 &lt;MAC&gt; 1</span> &nbsp;&mdash;&nbsp;or via GNOME Bluetooth &rsaquo; <em>Serial connect</em>",
+      "step3": "Click <strong class=\"text-blue-100\">Connect Printer</strong> in this app and select the entry <span class=\"font-mono text-blue-100\">/dev/rfcomm0</span> (or <span class=\"font-mono text-blue-100\">rfcomm1&hellip;</span>).",
+      "tip": "Tip: Pairing is needed only once &mdash; afterwards start from step&nbsp;2."
+    }
   },
   "label": {
     "title": "Label Content",
@@ -127,5 +145,62 @@
     "printer_error": "Printer reports: {{msg}}",
     "open_failed": "Could not connect to the printer. Check that it is switched on (it turns itself off when idle), and that no other tab or program is using it. With Bluetooth, try the other port if the list shows two.",
     "open_failed_linux": "On Linux, also check that you are in the \u201cdialout\u201d group and, for Bluetooth, that the printer is bound with rfcomm (see Help)."
+  },
+  "printer_errors": {
+    "no_media": "no tape",
+    "cutter_jam": "cutter jammed",
+    "weak_batteries": "battery almost empty",
+    "in_use": "printer in use",
+    "high_voltage": "wrong power adapter",
+    "wrong_media": "wrong tape",
+    "communication": "communication error",
+    "buffer_full": "buffer full",
+    "cover_open": "cover open",
+    "overheating": "overheated",
+    "system": "system error"
+  },
+  "tape_types": {
+    "0x00": "No tape",
+    "0x01": "Laminated",
+    "0x03": "Non-laminated",
+    "0x04": "Fabric",
+    "0x11": "Heat-shrink tube 2:1",
+    "0x14": "Flexible ID",
+    "0x15": "Satin",
+    "0x16": "Self-laminating",
+    "0x17": "Heat-shrink tube 3:1",
+    "0xff": "Incompatible tape"
+  },
+  "tape_colors": {
+    "0x01": "White",
+    "0x02": "Other color",
+    "0x03": "Clear",
+    "0x04": "Red",
+    "0x05": "Blue",
+    "0x06": "Yellow",
+    "0x07": "Green",
+    "0x08": "Black",
+    "0x09": "Clear (white text)",
+    "0x20": "Matte white",
+    "0x21": "Matte clear",
+    "0x22": "Matte silver",
+    "0x23": "Satin gold",
+    "0x24": "Satin silver",
+    "0x30": "Blue (D)",
+    "0x31": "Red (D)",
+    "0x40": "Fluorescent orange",
+    "0x41": "Fluorescent yellow",
+    "0x50": "Berry pink",
+    "0x51": "Light gray",
+    "0x52": "Lime green",
+    "0x60": "Yellow (F)",
+    "0x61": "Pink (F)",
+    "0x62": "Blue (F)",
+    "0x70": "White",
+    "0x90": "White",
+    "0x91": "Yellow",
+    "0xf0": "Cleaning tape",
+    "0xf1": "Stencil tape",
+    "0xff": "Incompatible"
   }
 }

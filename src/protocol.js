@@ -344,65 +344,19 @@ export function isStatusReply(frame) {
   return frame[18] === 0x00;
 }
 
-const MEDIA_TYPE = {
-  0x00: "No tape",
-  0x01: "Laminated tape",
-  0x03: "Non-laminated tape",
-  0x04: "Fabric tape",
-  0x11: "Heat-shrink 2:1",
-  0x14: "Flexible ID tape",
-  0x15: "Satin tape",
-  0x16: "Self-laminating tape",
-  0x17: "Heat-shrink 3:1",
-  0xff: "Incompatible tape",
-};
-
-const TAPE_COLOR = {
-  0x01: "White",
-  0x02: "Other",
-  0x03: "Clear",
-  0x04: "Red",
-  0x05: "Blue",
-  0x06: "Yellow",
-  0x07: "Green",
-  0x08: "Black",
-  0x09: "Clear (white text)",
-  0x20: "Matte white",
-  0x21: "Matte clear",
-  0x22: "Matte silver",
-  0x23: "Satin gold",
-  0x24: "Satin silver",
-  0x30: "Blue (D)",
-  0x31: "Red (D)",
-  0x40: "Fluorescent orange",
-  0x41: "Fluorescent yellow",
-  0x50: "Berry pink",
-  0x51: "Light gray",
-  0x52: "Lime green",
-  0x60: "Yellow (F)",
-  0x61: "Pink (F)",
-  0x62: "Blue (F)",
-  0x70: "White (heat-shrink tube)",
-  0x90: "White (Flex. ID)",
-  0x91: "Yellow (Flex. ID)",
-  0xf0: "Cleaning",
-  0xf1: "Stencil",
-  0xff: "Incompatible",
-};
-
-/** Error flags as [status byte, mask, description] */
+/** Error flags as [status byte, mask, name]; texts are in the locale files */
 const ERROR_FLAGS = [
-  [8, 0x01, "No media"],
-  [8, 0x04, "Cutter jam"],
-  [8, 0x08, "Weak batteries"],
-  [8, 0x10, "Printer in use"],
-  [8, 0x40, "High-voltage adapter"],
-  [9, 0x01, "Wrong media"],
-  [9, 0x04, "Communication error"],
-  [9, 0x08, "Communication buffer full"],
-  [9, 0x10, "Cover open"],
-  [9, 0x20, "Overheating"],
-  [9, 0x80, "System error"],
+  [8, 0x01, "no_media"],
+  [8, 0x04, "cutter_jam"],
+  [8, 0x08, "weak_batteries"],
+  [8, 0x10, "in_use"],
+  [8, 0x40, "high_voltage"],
+  [9, 0x01, "wrong_media"],
+  [9, 0x04, "communication"],
+  [9, 0x08, "buffer_full"],
+  [9, 0x10, "cover_open"],
+  [9, 0x20, "overheating"],
+  [9, 0x80, "system"],
 ];
 
 /**
@@ -420,6 +374,7 @@ function parseBattery(byte) {
   return { level: 4 - step, ac: source === 0x30 };
 }
 
+/** Byte as used for names in the locale files, e.g. "0x0a" */
 const hex = (byte) => `0x${byte.toString(16).padStart(2, "0")}`;
 
 /**
@@ -440,10 +395,10 @@ export function parseStatusResponse(bytes) {
     modelCode: bytes[4],
     battery: parseBattery(bytes[6]),
     tapeWidthMm: bytes[10],
-    mediaType: MEDIA_TYPE[bytes[11]] ?? `Unknown (${hex(bytes[11])})`,
-    tapeColor: TAPE_COLOR[bytes[24]] ?? `Unknown (${hex(bytes[24])})`,
+    mediaType: hex(bytes[11]),
+    tapeColor: hex(bytes[24]),
     errors: ERROR_FLAGS.filter(([i, mask]) => bytes[i] & mask).map(
-      ([, , text]) => text,
+      ([, , name]) => name,
     ),
   };
 }

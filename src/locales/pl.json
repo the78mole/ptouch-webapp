@@ -1,0 +1,206 @@
+{
+  "language_name": "Polski",
+  "header": {
+    "connect": "Po\u0142\u0105cz drukark\u0119",
+    "disconnect": "Roz\u0142\u0105cz",
+    "connecting": "\u0141\u0105czenie\u2026",
+    "log": "Log",
+    "help": "Pomoc",
+    "language": "J\u0119zyk"
+  },
+  "status": {
+    "disconnected": "Roz\u0142\u0105czono",
+    "connected": "Po\u0142\u0105czono",
+    "reconnecting": "Ponowne \u0142\u0105czenie\u2026"
+  },
+  "mode": {
+    "title": "Tryb druku",
+    "single": "Pojedyncza etykieta",
+    "batch": "Lista etykiet"
+  },
+  "preview": {
+    "title": "Podgl\u0105d"
+  },
+  "bt_help": {
+    "open": "Pomoc w po\u0142\u0105czeniu",
+    "close": "Zamknij pomoc",
+    "windows": {
+      "title": "Po\u0142\u0105czenie przez Bluetooth (Windows)",
+      "step1": "W\u0142\u0105cz drukark\u0119 i sparuj j\u0105: <strong class=\"text-blue-100\">Ustawienia &rsaquo; Bluetooth i urz\u0105dzenia &rsaquo; Dodaj urz\u0105dzenie</strong>.",
+      "step2": "Kliknij <strong class=\"text-blue-100\">Po\u0142\u0105cz drukark\u0119</strong> w tej aplikacji i wybierz port <span class=\"font-mono text-blue-100\">COM</span> drukarki.",
+      "step3": "Je\u015bli na li\u015bcie s\u0105 dwa porty, dzia\u0142a tylko wychodz\u0105cy. Kt\u00f3ry to, pokazuje Windows: <strong class=\"text-blue-100\">Wi\u0119cej ustawie\u0144 Bluetooth &rsaquo; Porty COM</strong>.",
+      "tip": "Wskaz\u00f3wka: parowanie wystarczy zrobi\u0107 raz. Je\u015bli po\u0142\u0105czenie si\u0119 nie udaje, sprawd\u017a, czy drukarka sama si\u0119 nie wy\u0142\u0105czy\u0142a."
+    },
+    "mac": {
+      "title": "Po\u0142\u0105czenie przez Bluetooth (macOS)",
+      "step1": "W\u0142\u0105cz drukark\u0119 i po\u0142\u0105cz j\u0105: <strong class=\"text-blue-100\">Ustawienia systemowe &rsaquo; Bluetooth</strong>.",
+      "step2": "Kliknij <strong class=\"text-blue-100\">Po\u0142\u0105cz drukark\u0119</strong> w tej aplikacji.",
+      "step3": "Wybierz pozycj\u0119 z nazw\u0105 drukarki, np. <span class=\"font-mono text-blue-100\">PT-E560BT_xxxx</span>.",
+      "tip": "Wskaz\u00f3wka: parowanie wystarczy zrobi\u0107 raz. Je\u015bli po\u0142\u0105czenie si\u0119 nie udaje, sprawd\u017a, czy drukarka sama si\u0119 nie wy\u0142\u0105czy\u0142a."
+    },
+    "linux": {
+      "title": "Po\u0142\u0105czenie przez Bluetooth (Linux)",
+      "step1": "W\u0142\u0105cz drukark\u0119 i sparuj j\u0105: <span class=\"font-mono text-blue-100\">bluetoothctl</span> &rarr; <span class=\"font-mono text-blue-100\">pair &lt;MAC&gt;</span>",
+      "step2": "Utw\u00f3rz po\u0142\u0105czenie szeregowe: <span class=\"font-mono text-blue-100\">sudo rfcomm connect 0 &lt;MAC&gt; 1</span>",
+      "step3": "Kliknij <strong class=\"text-blue-100\">Po\u0142\u0105cz drukark\u0119</strong> w tej aplikacji i wybierz <span class=\"font-mono text-blue-100\">/dev/rfcomm0</span> (lub <span class=\"font-mono text-blue-100\">rfcomm1&hellip;</span>).",
+      "tip": "Wskaz\u00f3wka: parowanie wystarczy zrobi\u0107 raz, potem zaczynaj od kroku&nbsp;2."
+    }
+  },
+  "label": {
+    "title": "Tre\u015b\u0107 etykiety",
+    "text": "Tekst",
+    "text_placeholder": "Wpisz tekst etykiety\u2026\n(mo\u017cna \u0142ama\u0107 linie)",
+    "font_size": "Rozmiar czcionki",
+    "bold": "Pogrubienie",
+    "qr_code": "Kod QR",
+    "qr_off": "Brak",
+    "qr_left": "Z lewej",
+    "qr_right": "Z prawej",
+    "qr_ec": "Korekcja b\u0142\u0119d\u00f3w",
+    "qr_placeholder": "Adres URL lub tekst kodu QR\u2026"
+  },
+  "batch": {
+    "title": "Lista etykiet",
+    "clear": "Wyczy\u015b\u0107 list\u0119",
+    "clear_confirm": "Usun\u0105\u0107 wszystkie wiersze z listy?",
+    "hint": "Wpisz etykiety lub wklej kom\u00f3rki z Excela. Enter = nast\u0119pny wiersz, Alt+Enter = nowa linia. Ustawienia czcionki, ta\u015bmy i ci\u0119cia poni\u017cej dotycz\u0105 wszystkich etykiet.",
+    "col_text": "Tekst",
+    "col_qr": "Kod QR",
+    "col_copies": "Kopie",
+    "delete_row": "Usu\u0144 wiersz",
+    "summary": "Etykiety: {{count}} \u00b7 ok. {{length}} mm ta\u015bmy",
+    "qr_off_warning": "Pozycja kodu QR jest ustawiona na \u201eBrak\u201d, wi\u0119c kolumna z kodami QR nie zostanie wydrukowana.",
+    "half_cut_off_warning": "P\u00f3\u0142przeci\u0119cie jest wy\u0142\u0105czone: etykiety wyjd\u0105 jako jeden pasek bez naci\u0119\u0107 mi\u0119dzy nimi.",
+    "qr_error": "Wiersz {{row}}: nie mo\u017cna utworzy\u0107 kodu QR ({{msg}})",
+    "chain_warning": "Opcja \u201eZostaw ostatni\u0105 etykiet\u0119 w drukarce\u201d jest w\u0142\u0105czona: ostatnia etykieta zostanie w \u015brodku do nast\u0119pnego wydruku lub ci\u0119cia."
+  },
+  "import": {
+    "button": "Import CSV / Excel",
+    "title": "Import etykiet",
+    "sheet": "Arkusz",
+    "columns_hint": "Wybierz, z kt\u00f3rej kolumny pliku wzi\u0105\u0107 dane.",
+    "no_column": "\u2014 brak \u2014",
+    "header": "Pierwszy wiersz zawiera nazwy kolumn",
+    "replace": "Zast\u0105p obecn\u0105 list\u0119 zamiast do niej dopisywa\u0107",
+    "cancel": "Anuluj",
+    "ok": "Importuj ({{count}})",
+    "empty": "plik nie zawiera danych",
+    "old_xls": "stary format .xls nie jest obs\u0142ugiwany, zapisz plik jako .xlsx lub .csv",
+    "error": "Import nie powi\u00f3d\u0142 si\u0119: {{msg}}"
+  },
+  "tape": {
+    "title": "Ta\u015bma i druk",
+    "width": "Szeroko\u015b\u0107 ta\u015bmy",
+    "half_cut": "P\u00f3\u0142przeci\u0119cie mi\u0119dzy etykietami",
+    "half_cut_desc": "Nacina etykiet\u0119, ale nie podk\u0142ad, \u017ceby \u0142atwo j\u0105 odklei\u0107",
+    "chain_print": "Zostaw ostatni\u0105 etykiet\u0119 w drukarce",
+    "chain_print_desc": "Druk \u0142a\u0144cuchowy: bez wysuwania i ci\u0119cia na ko\u0144cu; ostatnia etykieta wyjdzie przy nast\u0119pnym wydruku lub ci\u0119ciu",
+    "copies": "Kopie",
+    "copies_dec_aria": "Mniej kopii",
+    "copies_inc_aria": "Wi\u0119cej kopii"
+  },
+  "printer": {
+    "title": "Drukarka",
+    "refresh": "Od\u015bwie\u017c",
+    "refresh_title": "Odczytaj model, bateri\u0119 i ta\u015bm\u0119 z drukarki",
+    "not_connected": "Brak po\u0142\u0105czenia z drukark\u0105. W\u0142\u0105cz j\u0105 i kliknij \u201ePo\u0142\u0105cz drukark\u0119\u201d.",
+    "model": "Model",
+    "battery": "Bateria",
+    "tape": "W\u0142o\u017cona ta\u015bma",
+    "cutter": "N\u00f3\u017c",
+    "cutter_half": "Automatyczny, z p\u00f3\u0142przeci\u0119ciem",
+    "cutter_full": "Automatyczny, bez p\u00f3\u0142przeci\u0119cia",
+    "cutter_manual": "R\u0119czny",
+    "unknown": "Nie rozpoznano modelu drukarki. P\u00f3\u0142przeci\u0119cie i automatyczne ci\u0119cie mog\u0105 nie dzia\u0142a\u0107 zgodnie z oczekiwaniami.",
+    "untested": "Aplikacja nie by\u0142a jeszcze testowana z {{model}}. Najpierw wydrukuj na pr\u00f3b\u0119 dwie etykiety.",
+    "incompatible": "{{model}}: inna g\u0142owica drukuj\u0105ca (360 dpi), model nieobs\u0142ugiwany. Etykiety nie wydrukuj\u0105 si\u0119 poprawnie.",
+    "no_half_cut": "{{model}} nie ma funkcji p\u00f3\u0142przeci\u0119cia: etykiety wyjd\u0105 jako jeden pasek bez naci\u0119\u0107 mi\u0119dzy nimi.",
+    "manual_cut": "{{model}} nie ma automatycznego no\u017ca: odetnij ta\u015bm\u0119 d\u017awigni\u0105 na drukarce.",
+    "tape_width": "W\u0142o\u017conej ta\u015bmy {{width}} mm nie mo\u017cna wybra\u0107 w tej aplikacji."
+  },
+  "print": {
+    "print_btn": "\ud83d\udda8 Drukuj etykiet\u0119",
+    "printing": "\u23f3 Drukowanie\u2026",
+    "cut_btn": "\u2702 Utnij",
+    "cut_title": "Wysu\u0144 i utnij ta\u015bm\u0119 (bez drukowania)",
+    "web_serial_hint": "Web Serial wymaga <strong class=\"text-zinc-500\">HTTPS</strong> lub <code class=\"text-zinc-500\">localhost</code> oraz przegl\u0105darki Chrome / Edge / Opera.",
+    "print_batch_btn": "\ud83d\udda8 Drukuj list\u0119 ({{count}})",
+    "progress": "\u23f3 Wysy\u0142anie {{current}} / {{total}}\u2026",
+    "stop_btn": "\u25a0 Stop"
+  },
+  "log": {
+    "title": "Log diagnostyczny",
+    "clear": "Wyczy\u015b\u0107"
+  },
+  "toast": {
+    "not_connected": "Najpierw po\u0142\u0105cz drukark\u0119.",
+    "print_sent": "Wys\u0142ano do druku \u2713",
+    "print_error": "B\u0142\u0105d druku: {{msg}}",
+    "cut_sent": "Ta\u015bma uci\u0119ta \u2713",
+    "cut_error": "B\u0142\u0105d ci\u0119cia: {{msg}}",
+    "query_error": "Nie uda\u0142o si\u0119 odczyta\u0107 stanu drukarki: {{msg}}",
+    "connection_failed": "Po\u0142\u0105czenie nie powiod\u0142o si\u0119: {{msg}}",
+    "batch_sent": "Lista wys\u0142ana, etykiety: {{count}} \u2713",
+    "batch_stopped": "Zatrzymano. Wys\u0142ane etykiety: {{sent}} z {{total}}",
+    "printer_error": "Drukarka zg\u0142asza: {{msg}}",
+    "open_failed": "Nie uda\u0142o si\u0119 po\u0142\u0105czy\u0107 z drukark\u0105. Sprawd\u017a, czy jest w\u0142\u0105czona (nieu\u017cywana sama si\u0119 wy\u0142\u0105cza) i czy nie korzysta z niej inna karta lub program. Przy Bluetooth spr\u00f3buj drugiego portu, je\u015bli na li\u015bcie s\u0105 dwa.",
+    "open_failed_linux": "W systemie Linux sprawd\u017a te\u017c, czy nale\u017cysz do grupy \u201edialout\u201d, a przy Bluetooth, czy drukarka jest pod\u0142\u0105czona przez rfcomm (zobacz Pomoc)."
+  },
+  "printer_errors": {
+    "no_media": "brak ta\u015bmy",
+    "cutter_jam": "zablokowany n\u00f3\u017c",
+    "weak_batteries": "s\u0142aba bateria",
+    "in_use": "drukarka zaj\u0119ta",
+    "high_voltage": "niew\u0142a\u015bciwy zasilacz",
+    "wrong_media": "niew\u0142a\u015bciwa ta\u015bma",
+    "communication": "b\u0142\u0105d komunikacji",
+    "buffer_full": "pe\u0142ny bufor",
+    "cover_open": "otwarta pokrywa",
+    "overheating": "przegrzanie",
+    "system": "b\u0142\u0105d systemu"
+  },
+  "tape_types": {
+    "0x00": "Brak ta\u015bmy",
+    "0x01": "Laminowana",
+    "0x03": "Nielaminowana",
+    "0x04": "Materia\u0142owa",
+    "0x11": "Rurka termokurczliwa 2:1",
+    "0x14": "Elastyczna (Flexible ID)",
+    "0x15": "Satynowa",
+    "0x16": "Samolaminuj\u0105ca",
+    "0x17": "Rurka termokurczliwa 3:1",
+    "0xff": "Niezgodna ta\u015bma"
+  },
+  "tape_colors": {
+    "0x01": "Bia\u0142a",
+    "0x02": "Inny kolor",
+    "0x03": "Przezroczysta",
+    "0x04": "Czerwona",
+    "0x05": "Niebieska",
+    "0x06": "\u017b\u00f3\u0142ta",
+    "0x07": "Zielona",
+    "0x08": "Czarna",
+    "0x09": "Przezroczysta (bia\u0142y tekst)",
+    "0x20": "Bia\u0142a matowa",
+    "0x21": "Przezroczysta matowa",
+    "0x22": "Srebrna matowa",
+    "0x23": "Z\u0142ota satynowa",
+    "0x24": "Srebrna satynowa",
+    "0x30": "Niebieska (D)",
+    "0x31": "Czerwona (D)",
+    "0x40": "Pomara\u0144czowa fluorescencyjna",
+    "0x41": "\u017b\u00f3\u0142ta fluorescencyjna",
+    "0x50": "R\u00f3\u017cowa (Berry Pink)",
+    "0x51": "Jasnoszara",
+    "0x52": "Limonkowa",
+    "0x60": "\u017b\u00f3\u0142ta (F)",
+    "0x61": "R\u00f3\u017cowa (F)",
+    "0x62": "Niebieska (F)",
+    "0x70": "Bia\u0142a",
+    "0x90": "Bia\u0142a",
+    "0x91": "\u017b\u00f3\u0142ta",
+    "0xf0": "Ta\u015bma czyszcz\u0105ca",
+    "0xf1": "Ta\u015bma szablonowa",
+    "0xff": "Niezgodna"
+  }
+}
