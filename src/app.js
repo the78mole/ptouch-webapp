@@ -662,6 +662,7 @@ function updateBatchUi() {
     0,
   );
   batchSummary.textContent = t("batch.summary", {
+    rows: labels.length,
     count: batchCount(),
     length: dotsToMm(lengthDots),
   });
