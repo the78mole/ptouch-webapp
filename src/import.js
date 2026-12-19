@@ -1,5 +1,5 @@
 /**
- * import.js — Read label lists from CSV and Excel files
+ * import.js — Read label lists from CSV, Excel, LibreOffice and Google Sheets
  *
  * Pure data handling: file → table → label rows. The dialog lives in
  * importDialog.js.
@@ -85,35 +85,88 @@ function cellToString(value) {
   return String(value);
 }
 
+/** Why a source cannot be imported; `code` is a key below "import" in the locales. */
+export class ImportError extends Error {
+  constructor(code) {
+    super(code);
+    this.code = code;
+  }
+}
+
+/** Read an XLSX or ODS file; both are ZIP archives. */
+async function readWorkbook(blob, bytes) {
+  // Loaded on demand: most visits never import a spreadsheet.
+  const { unzipSync, strFromU8 } = await import("fflate");
+  const content = unzipSync(bytes, {
+    filter: ({ name }) => name === "content.xml",
+  })["content.xml"];
+  if (content) {
+    const { parseOdsContent } = await import("./ods.js");
+    return parseOdsContent(strFromU8(content));
+  }
+  const { default: readXlsx } = await import("read-excel-file/browser");
+  return (await readXlsx(blob)).map(({ sheet, data }) => ({
+    name: sheet,
+    rows: data.map((row) => row.map(cellToString)),
+  }));
+}
+
 /**
- * Read all sheets of a CSV or XLSX file. The type is detected from the
+ * Read all sheets of a CSV, XLSX or ODS file. The type is detected from the
  * content, not the file name. Empty sheets are left out.
  *
- * @param {File} file
- * @returns {Promise<Sheet[]>}
- * @throws {Error} with message "xls" for the old binary Excel format
+ * @param {Blob} blob
+ * @param {string} name - used as sheet name for CSV files
+ * @returns {Promise<Sheet[]>} at least one sheet
+ * @throws {ImportError}
  */
-export async function readSheets(file) {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let sheets;
-  if (bytes[0] === 0xd0 && bytes[1] === 0xcf) {
-    throw new Error("xls");
-  } else if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
-    // Loaded on demand: most visits never import an Excel file.
-    const { default: readXlsx } = await import("read-excel-file/browser");
-    sheets = (await readXlsx(file)).map(({ sheet, data }) => ({
-      name: sheet,
-      rows: data.map((row) => row.map(cellToString)),
-    }));
-  } else {
-    sheets = [{ name: file.name, rows: parseCsv(decodeText(bytes)) }];
-  }
-  return sheets
+export async function readSheets(blob, name) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new ImportError("old_xls");
+
+  const isZip = bytes[0] === 0x50 && bytes[1] === 0x4b;
+  const sheets = (
+    isZip
+      ? await readWorkbook(blob, bytes)
+      : [{ name, rows: parseCsv(decodeText(bytes)) }]
+  )
     .map(({ name, rows }) => ({
       name,
       rows: rows.filter((row) => row.some((cell) => cell.trim())),
     }))
     .filter(({ rows }) => rows.length);
+  if (!sheets.length) throw new ImportError("empty");
+  return sheets;
+}
+
+/**
+ * Read all sheets of a Google Sheets document that is shared with anyone who
+ * has the link.
+ *
+ * @param {string} link - address of the document
+ * @returns {Promise<Sheet[]>}
+ * @throws {ImportError}
+ */
+export async function readGoogleSheets(link) {
+  const id =
+    /docs\.google\.com\/spreadsheets\/(?:u\/\d+\/)?d\/([\w-]{20,})/.exec(
+      link,
+    )?.[1];
+  if (!id) throw new ImportError("google_bad_link");
+
+  let blob;
+  try {
+    const response = await fetch(
+      `https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`,
+      { credentials: "omit", referrerPolicy: "no-referrer" },
+    );
+    if (response.ok) blob = await response.blob();
+  } catch {
+    // Private documents redirect to the login page, which fetch may not read.
+  }
+  if (!blob?.type.includes("spreadsheetml"))
+    throw new ImportError("google_not_shared");
+  return readSheets(blob, "Google Sheets");
 }
 
 /**

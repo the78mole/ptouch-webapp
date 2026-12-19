@@ -164,8 +164,9 @@ Switch to **Batch list** to print many different labels in one go:
 
 1. Type into the table or copy cells in Excel / LibreOffice / Google Sheets and
    paste them into a cell. The columns are **Text**, **QR code** and **Copies**.
-   Or click **Import CSV / Excel** to load a `.csv` or `.xlsx` file and choose
-   which of its columns to use.
+   Or click **Import file** to load a `.csv`, `.xlsx` or `.ods` file, or
+   **Google Sheets** to load a document that is shared with anyone who has the
+   link. You then choose which columns to use.
 2. `Enter` moves to the next row, `Alt`+`Enter`
    inserts a line break. Empty rows are skipped.
 3. Font, tape, QR position and cut settings apply to all labels. Focus a row to
@@ -282,7 +283,8 @@ ptouch-webapp/
     ├── style.css       # @import "tailwindcss" + custom CSS
     ├── serial.js       # Web Serial connection & chunked writes
     ├── batch.js        # Batch list table, Excel paste & persistence
-    ├── import.js       # CSV / Excel parsing & column detection
+    ├── import.js       # Import sources & column detection
+    ├── ods.js          # LibreOffice (.ods) parsing
     ├── importDialog.js # Column picker shown before importing
     ├── printers.js     # Known printer models & their capabilities
     ├── protocol.js     # Brother raster commands & canvas rasterization

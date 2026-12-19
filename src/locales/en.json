@@ -63,7 +63,7 @@
     "title": "Batch List",
     "clear": "Clear list",
     "clear_confirm": "Delete all rows from the list?",
-    "hint": "Type labels or paste cells from Excel. Enter = next row, Alt+Enter = line break. Font, tape and cut settings below apply to all labels.",
+    "hint": "Type labels or paste cells from Excel, LibreOffice or Google Sheets. Enter = next row, Alt+Enter = line break. Font, tape and cut settings below apply to all labels.",
     "col_text": "Text",
     "col_qr": "QR code",
     "col_copies": "Copies",
@@ -75,7 +75,7 @@
     "chain_warning": "\"Keep Last Label in Printer\" is on: the last label will stay inside until the next print or Cut."
   },
   "import": {
-    "button": "Import CSV / Excel",
+    "button": "Import file",
     "title": "Import labels",
     "sheet": "Sheet",
     "columns_hint": "Choose which column of the file to use for each field.",
@@ -86,7 +86,16 @@
     "ok": "Import ({{count}})",
     "empty": "the file contains no data",
     "old_xls": "old .xls files are not supported, save the file as .xlsx or .csv",
-    "error": "Import failed: {{msg}}"
+    "error": "Import failed: {{msg}}",
+    "button_title": "CSV, Excel (.xlsx) or LibreOffice (.ods)",
+    "google_button": "Google Sheets",
+    "google_title": "Import from Google Sheets",
+    "google_hint": "In Google Sheets, click Share and set General access to \u201cAnyone with the link\u201d. Then paste the link here. Alternatively, copy the cells and paste them straight into the list; that works without sharing.",
+    "google_link": "Link to the spreadsheet",
+    "google_ok": "Load",
+    "google_bad_link": "this is not a link to a Google Sheets document",
+    "google_not_shared": "the document could not be loaded. Is it shared with \u201cAnyone with the link\u201d?",
+    "cancelled": "cancelled"
   },
   "tape": {
     "title": "Tape & Print",

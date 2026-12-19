@@ -10,7 +10,7 @@ import QRCode from "qrcode";
 import { SerialManager, PortOpenError } from "./serial.js";
 import { findModel } from "./printers.js";
 import { BatchGrid, clampCopies } from "./batch.js";
-import { readSheets } from "./import.js";
+import { ImportError, readGoogleSheets, readSheets } from "./import.js";
 import { openImportDialog } from "./importDialog.js";
 import {
   t,
@@ -692,21 +692,78 @@ document.getElementById("batch-import").addEventListener("click", () => {
   importFileInput.click();
 });
 
+/**
+ * Read sheets and let the user choose what to add to the list.
+ *
+ * @param {Promise<import("./import.js").Sheet[]>} reading
+ * @returns {Promise<string|null>} error text, or null on success
+ */
+async function importSheets(reading) {
+  try {
+    const sheets = await reading;
+    openImportDialog(sheets, batchGrid.labels.length > 0, (rows, replace) => {
+      batchGrid.addRows(rows, replace);
+      log("ok", `Imported ${rows.length} rows`);
+    });
+    return null;
+  } catch (err) {
+    const msg =
+      err instanceof ImportError ? t(`import.${err.code}`) : err.message;
+    log("error", "Import failed:", msg);
+    return t("import.error", { msg });
+  }
+}
+
 importFileInput.addEventListener("change", async () => {
   const [file] = importFileInput.files;
   if (!file) return;
-  try {
-    const sheets = await readSheets(file);
-    if (!sheets.length) throw new Error(t("import.empty"));
-    openImportDialog(sheets, batchGrid.labels.length > 0, (rows, replace) => {
-      batchGrid.addRows(rows, replace);
-      log("ok", `Imported ${rows.length} rows from ${file.name}`);
-    });
-  } catch (err) {
-    const msg = err.message === "xls" ? t("import.old_xls") : err.message;
-    log("error", "Import failed:", msg);
-    showToast(t("import.error", { msg }), "error");
-  }
+  const error = await importSheets(readSheets(file, file.name));
+  if (error) showToast(error, "error");
+});
+
+// Google Sheets: the link is remembered, so an updated list is quick to reload.
+const GOOGLE_LINK_KEY = "ptouch_google_link";
+const googleDialog = /** @type {HTMLDialogElement} */ (
+  document.getElementById("google-dialog")
+);
+const googleLink = /** @type {HTMLInputElement} */ (
+  document.getElementById("google-link")
+);
+const googleError = /** @type {HTMLParagraphElement} */ (
+  document.getElementById("google-error")
+);
+const googleOkBtn = /** @type {HTMLButtonElement} */ (
+  document.getElementById("google-ok")
+);
+
+document.getElementById("batch-google").addEventListener("click", () => {
+  googleLink.value = localStorage.getItem(GOOGLE_LINK_KEY) ?? "";
+  googleError.textContent = "";
+  googleDialog.showModal();
+  googleLink.select();
+});
+
+document
+  .getElementById("google-cancel")
+  .addEventListener("click", () => googleDialog.close());
+
+document.getElementById("google-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const link = googleLink.value.trim();
+  googleError.textContent = "";
+  googleOkBtn.disabled = true;
+  const sheets = readGoogleSheets(link);
+  const error = await importSheets(
+    sheets.then((result) => {
+      // Closed while loading: the user changed their mind.
+      if (!googleDialog.open) throw new ImportError("cancelled");
+      googleDialog.close();
+      return result;
+    }),
+  );
+  googleOkBtn.disabled = false;
+  if (error) googleError.textContent = error;
+  else localStorage.setItem(GOOGLE_LINK_KEY, link);
 });
 
 document.getElementById("batch-clear").addEventListener("click", () => {

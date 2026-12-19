@@ -63,7 +63,7 @@
     "title": "Stapelliste",
     "clear": "Liste leeren",
     "clear_confirm": "Alle Zeilen der Liste l\u00f6schen?",
-    "hint": "Etiketten eintippen oder Zellen aus Excel einf\u00fcgen. Enter = n\u00e4chste Zeile, Alt+Enter = Zeilenumbruch. Schrift-, Band- und Schnitteinstellungen unten gelten f\u00fcr alle Etiketten.",
+    "hint": "Etiketten eintippen oder Zellen aus Excel, LibreOffice oder Google Tabellen einf\u00fcgen. Enter = n\u00e4chste Zeile, Alt+Enter = Zeilenumbruch. Schrift-, Band- und Schnitteinstellungen unten gelten f\u00fcr alle Etiketten.",
     "col_text": "Text",
     "col_qr": "QR-Code",
     "col_copies": "Kopien",
@@ -75,7 +75,7 @@
     "chain_warning": "\u201eLetztes Etikett im Drucker lassen\u201c ist an: Das letzte Etikett bleibt bis zum n\u00e4chsten Druck oder Schneiden im Ger\u00e4t."
   },
   "import": {
-    "button": "CSV / Excel importieren",
+    "button": "Datei importieren",
     "title": "Etiketten importieren",
     "sheet": "Tabellenblatt",
     "columns_hint": "W\u00e4hlen Sie, welche Spalte der Datei f\u00fcr welches Feld verwendet wird.",
@@ -86,7 +86,16 @@
     "ok": "Importieren ({{count}})",
     "empty": "Die Datei enth\u00e4lt keine Daten",
     "old_xls": "Alte .xls-Dateien werden nicht unterst\u00fctzt, bitte als .xlsx oder .csv speichern",
-    "error": "Import fehlgeschlagen: {{msg}}"
+    "error": "Import fehlgeschlagen: {{msg}}",
+    "button_title": "CSV, Excel (.xlsx) oder LibreOffice (.ods)",
+    "google_button": "Google Tabellen",
+    "google_title": "Aus Google Tabellen importieren",
+    "google_hint": "In Google Tabellen auf \u201eFreigeben\u201c klicken und den allgemeinen Zugriff auf \u201eJeder, der \u00fcber den Link verf\u00fcgt\u201c setzen. Dann den Link hier einf\u00fcgen. Alternativ die Zellen kopieren und direkt in die Liste einf\u00fcgen, das geht auch ohne Freigabe.",
+    "google_link": "Link zur Tabelle",
+    "google_ok": "Laden",
+    "google_bad_link": "das ist kein Link zu einem Google-Tabellen-Dokument",
+    "google_not_shared": "das Dokument konnte nicht geladen werden. Ist es f\u00fcr \u201eJeder, der \u00fcber den Link verf\u00fcgt\u201c freigegeben?",
+    "cancelled": "abgebrochen"
   },
   "tape": {
     "title": "Band & Druck",

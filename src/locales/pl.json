@@ -63,7 +63,7 @@
     "title": "Lista etykiet",
     "clear": "Wyczy\u015b\u0107 list\u0119",
     "clear_confirm": "Usun\u0105\u0107 wszystkie wiersze z listy?",
-    "hint": "Wpisz etykiety lub wklej kom\u00f3rki z Excela. Enter = nast\u0119pny wiersz, Alt+Enter = nowa linia. Ustawienia czcionki, ta\u015bmy i ci\u0119cia poni\u017cej dotycz\u0105 wszystkich etykiet.",
+    "hint": "Wpisz etykiety lub wklej kom\u00f3rki z Excela, LibreOffice lub Arkuszy Google. Enter = nast\u0119pny wiersz, Alt+Enter = nowa linia. Ustawienia czcionki, ta\u015bmy i ci\u0119cia poni\u017cej dotycz\u0105 wszystkich etykiet.",
     "col_text": "Tekst",
     "col_qr": "Kod QR",
     "col_copies": "Kopie",
@@ -75,7 +75,7 @@
     "chain_warning": "Opcja \u201eZostaw ostatni\u0105 etykiet\u0119 w drukarce\u201d jest w\u0142\u0105czona: ostatnia etykieta zostanie w \u015brodku do nast\u0119pnego wydruku lub ci\u0119cia."
   },
   "import": {
-    "button": "Import CSV / Excel",
+    "button": "Importuj plik",
     "title": "Import etykiet",
     "sheet": "Arkusz",
     "columns_hint": "Wybierz, z kt\u00f3rej kolumny pliku wzi\u0105\u0107 dane.",
@@ -86,7 +86,16 @@
     "ok": "Importuj ({{count}})",
     "empty": "plik nie zawiera danych",
     "old_xls": "stary format .xls nie jest obs\u0142ugiwany, zapisz plik jako .xlsx lub .csv",
-    "error": "Import nie powi\u00f3d\u0142 si\u0119: {{msg}}"
+    "error": "Import nie powi\u00f3d\u0142 si\u0119: {{msg}}",
+    "button_title": "CSV, Excel (.xlsx) lub LibreOffice (.ods)",
+    "google_button": "Arkusze Google",
+    "google_title": "Import z Arkuszy Google",
+    "google_hint": "W Arkuszach Google kliknij \u201eUdost\u0119pnij\u201d i ustaw dost\u0119p og\u00f3lny na \u201eKa\u017cda osoba maj\u0105ca link\u201d. Potem wklej tutaj link. Mo\u017cesz te\u017c skopiowa\u0107 kom\u00f3rki i wklei\u0107 je prosto do listy, to dzia\u0142a bez udost\u0119pniania.",
+    "google_link": "Link do arkusza",
+    "google_ok": "Wczytaj",
+    "google_bad_link": "to nie jest link do dokumentu w Arkuszach Google",
+    "google_not_shared": "nie uda\u0142o si\u0119 wczyta\u0107 dokumentu. Czy jest udost\u0119pniony dla \u201eKa\u017cda osoba maj\u0105ca link\u201d?",
+    "cancelled": "anulowano"
   },
   "tape": {
     "title": "Ta\u015bma i druk",
