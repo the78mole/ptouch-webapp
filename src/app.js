@@ -8,6 +8,7 @@
 import "./style.css";
 import QRCode from "qrcode";
 import { SerialManager } from "./serial.js";
+import { findModel } from "./printers.js";
 import { BatchGrid, clampCopies } from "./batch.js";
 import { readSheets } from "./import.js";
 import { openImportDialog } from "./importDialog.js";
@@ -17,6 +18,9 @@ import {
   buildSeries,
   buildStatusRequest,
   parseStatusResponse,
+  isStatusReply,
+  STATUS_HEADER,
+  STATUS_SIZE,
   buildCutJob,
   TAPE_CONFIG,
   PRINT_DPI,
@@ -134,6 +138,9 @@ const queryBtn = /** @type {HTMLButtonElement}  */ (
 const tapeInfoEl = /** @type {HTMLSpanElement}     */ (
   document.getElementById("tape-info")
 );
+const printerNotesEl = /** @type {HTMLUListElement} */ (
+  document.getElementById("printer-notes")
+);
 
 const qrTextInput = /** @type {HTMLInputElement}   */ (
   document.getElementById("qr-text")
@@ -216,12 +223,22 @@ serial.setLogger(log);
 /** Track current connection state so localechange can re-apply translated text. */
 let _connectionStatus = "disconnected";
 
+const unknownPrinter = () => ({ model: null, status: null, checked: false });
+
+/**
+ * The connected printer. `checked` is set once it was asked for its status,
+ * whether or not it answered.
+ */
+let printer = unknownPrinter();
+
+/** True while waiting for the printer's status. */
+let querying = false;
+
 serial.onStatusChange = (status) => {
   _connectionStatus = status;
   switch (status) {
     case "connected":
       statusDot.className = "status-dot bg-green-500";
-      statusText.textContent = serial.deviceName ?? t("status.connected");
       log("ok", "Connected:", serial.deviceName ?? "Serial Port");
       connectBtn.textContent = t("header.disconnect");
       connectBtn.classList.replace("bg-blue-600", "bg-red-600");
@@ -241,9 +258,11 @@ serial.onStatusChange = (status) => {
       connectBtn.classList.replace("bg-red-600", "bg-blue-600");
       connectBtn.classList.replace("hover:bg-red-700", "hover:bg-blue-700");
       log("warn", "Disconnected");
+      printer = unknownPrinter();
       break;
   }
   updateActionButtons();
+  updatePrinterUi();
 };
 
 // Re-apply dynamic text when the user switches locale.
@@ -269,6 +288,11 @@ connectBtn.addEventListener("click", async () => {
   try {
     const name = await serial.connect();
     log("ok", "Port opened:", name);
+    printer.model = findModel(null, serial.usbProductId);
+    await queryPrinter().catch((err) => {
+      // Not fatal: printing works without the status.
+      log("warn", "Printer did not report its status:", err.message);
+    });
   } catch (err) {
     console.error("Connection failed:", err);
     log("error", "Connection failed:", err.message);
@@ -614,7 +638,7 @@ function updateBatchUi() {
   );
   batchCutWarning.classList.toggle(
     "hidden",
-    halfCutInput.checked || batchCount() < 2,
+    halfCutInput.checked || halfCutInput.disabled || batchCount() < 2,
   );
   batchChainWarning.classList.toggle("hidden", !chainInput.checked);
 }
@@ -764,7 +788,7 @@ let stopRequested = false;
 
 /** Enable or disable the printer actions for the current state. */
 function updateActionButtons() {
-  const ready = _connectionStatus === "connected" && !printing;
+  const ready = _connectionStatus === "connected" && !printing && !querying;
   printBtn.disabled = !ready || (isBatchMode() && !batchGrid.labels.length);
   cutBtn.disabled = !ready;
   queryBtn.disabled = !ready;
@@ -782,10 +806,15 @@ function updatePrintButtonText() {
     : t("print.print_btn");
 }
 
+/** The saved choice is kept, but ignored on printers without half cutter. */
+function useHalfCut() {
+  return halfCutInput.checked && !halfCutInput.disabled;
+}
+
 function jobSettings() {
   return {
     tapeMm: selectedTapeMm(),
-    halfCut: halfCutInput.checked,
+    halfCut: useHalfCut(),
     chain: chainInput.checked,
   };
 }
@@ -892,19 +921,89 @@ stopBtn.addEventListener("click", () => {
 
 // ─── Query tape info ──────────────────────────────────────────────────────────
 
-queryBtn.addEventListener("click", async () => {
-  if (!serial.isConnected()) {
-    showToast(t("toast.not_connected"), "error");
-    return;
+/** Show what is known about the connected printer. */
+function updatePrinterUi() {
+  const connected = _connectionStatus === "connected";
+  if (connected) {
+    statusText.textContent = [
+      printer.model?.name ?? serial.deviceName ?? t("status.connected"),
+      batteryText(printer.status?.battery),
+    ]
+      .filter(Boolean)
+      .join(" · ");
   }
 
-  queryBtn.disabled = true;
+  const { status } = printer;
+  tapeInfoEl.textContent = status ? tapeText(status) : t("tape.not_queried");
+  tapeInfoEl.className = `text-xs truncate ${
+    !status
+      ? "text-zinc-400 italic"
+      : status.errors.length
+        ? "text-yellow-400"
+        : "text-green-400"
+  }`;
+
+  halfCutInput.disabled = printer.model?.halfCut === false;
+
+  const notes = connected && printer.checked ? printerNotes() : [];
+  printerNotesEl.replaceChildren(
+    ...notes.map((note) => {
+      const li = document.createElement("li");
+      li.textContent = `⚠ ${note}`;
+      return li;
+    }),
+  );
+}
+
+/** @returns {string} e.g. "🔋 3/4 ⚡", or "" if the printer does not say */
+function batteryText(battery) {
+  if (!battery) return "";
+  if (battery.level === null) return "🔌";
+  return `${battery.level ? "🔋" : "🪫"} ${battery.level}/4${battery.ac ? " ⚡" : ""}`;
+}
+
+function tapeText({ tapeWidthMm, mediaType, tapeColor, errors }) {
+  const tape = tapeWidthMm
+    ? `${tapeWidthMm} mm • ${mediaType} • ${tapeColor}`
+    : mediaType;
+  return errors.length ? `${tape} ⚠ ${errors.join(", ")}` : tape;
+}
+
+/** Limitations of the connected printer the user should know about. */
+function printerNotes() {
+  const { model, status } = printer;
+  const notes = [];
+  if (!model) {
+    notes.push(t("printer.unknown"));
+  } else if (model.support === "incompatible") {
+    notes.push(t("printer.incompatible", { model: model.name }));
+  } else {
+    if (model.support !== "tested")
+      notes.push(t("printer.untested", { model: model.name }));
+    if (!model.halfCut)
+      notes.push(t("printer.no_half_cut", { model: model.name }));
+    if (!model.autoCut)
+      notes.push(t("printer.manual_cut", { model: model.name }));
+  }
+  const width = status?.tapeWidthMm;
+  if (width && ![...tapePills].some((p) => p.value === String(width))) {
+    notes.push(t("printer.tape_width", { width }));
+  }
+  return notes;
+}
+
+/** Read model, battery, tape and errors from the printer. */
+async function queryPrinter() {
+  querying = true;
+  updateActionButtons();
   try {
     log("info", "Sending status request (ESC i S)…");
     await serial.sendData(buildStatusRequest());
-    // Pass 0x80 as headerByte so the reader skips any stale bytes in the
-    // receive buffer and syncs to the actual start of the status response.
-    const response = await serial.readResponse(32, 3000, 0x80);
+    const response = await serial.readFrame(
+      STATUS_HEADER,
+      STATUS_SIZE,
+      isStatusReply,
+    );
 
     const hex = Array.from(response)
       .map((b) => b.toString(16).toUpperCase().padStart(2, "0"))
@@ -912,37 +1011,46 @@ queryBtn.addEventListener("click", async () => {
       .trimEnd();
     log("info", `Status response (32 bytes):\n${hex}`);
 
-    const info = parseStatusResponse(response);
-    if (!info) {
-      log("warn", "Invalid status response — unexpected header bytes.");
-      showToast(t("toast.invalid_status"), "error");
-      return;
+    const status = parseStatusResponse(response);
+    printer.status = status;
+    printer.model = findModel(status.modelCode, serial.usbProductId);
+    log("ok", `Printer: ${printer.model?.name ?? "unknown model"}`);
+    log("ok", `Tape info: ${tapeText(status)}`);
+    if (status.errors.length) {
+      showToast(
+        t("toast.printer_error", { msg: status.errors.join(", ") }),
+        "error",
+      );
     }
 
-    const errStr = info.errors ? ` ⚠ ${info.errors.join(", ")}` : "";
-    const label = `${info.tapeWidthMm} mm • ${info.mediaType} • ${info.tapeColor}${errStr}`;
-    tapeInfoEl.textContent = label;
-    tapeInfoEl.className = info.errors
-      ? "text-xs text-yellow-400 truncate"
-      : "text-xs text-green-400 truncate";
-    log("ok", `Tape info: ${label}`);
-    showToast(`Tape: ${label}`, "success");
-
-    // Auto-select matching tape width pill if present in TAPE_CONFIG
-    if (info.tapeWidthMm && TAPE_CONFIG[info.tapeWidthMm]) {
-      for (const pill of tapePills) {
-        if (parseInt(pill.value, 10) === info.tapeWidthMm) {
-          pill.checked = true;
-          scheduleRender();
-          break;
-        }
+    // Select the loaded tape width
+    for (const pill of tapePills) {
+      if (pill.value === String(status.tapeWidthMm)) {
+        pill.checked = true;
+        saveSettings();
       }
     }
+  } finally {
+    querying = false;
+    printer.checked = true;
+    updateActionButtons();
+    updatePrinterUi();
+    scheduleRender();
+  }
+}
+
+queryBtn.addEventListener("click", async () => {
+  if (!serial.isConnected()) {
+    showToast(t("toast.not_connected"), "error");
+    return;
+  }
+  try {
+    await queryPrinter();
+    if (!printer.status.errors.length)
+      showToast(tapeText(printer.status), "success");
   } catch (err) {
     log("error", "Query failed:", err.message);
     showToast(t("toast.query_error", { msg: err.message }), "error");
-  } finally {
-    queryBtn.disabled = false;
   }
 });
 

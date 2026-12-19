@@ -47,6 +47,11 @@ export class SerialManager {
     return "Serial Port";
   }
 
+  /** USB product ID, or null for Bluetooth and other serial ports. */
+  get usbProductId() {
+    return this.#port?.getInfo().usbProductId ?? null;
+  }
+
   /**
    * Prompt the user to select a serial port, then open it.
    *
@@ -168,74 +173,47 @@ export class SerialManager {
   }
 
   /**
-   * Read a fixed number of bytes from the printer's response stream.
+   * Wait for a fixed-size frame from the printer. Bytes in front of the frame
+   * and frames that are not accepted (e.g. older notifications) are skipped.
    *
-   * If `headerByte` is provided the reader will discard incoming bytes until
-   * it encounters a byte equal to `headerByte`, then collect `expectedBytes`
-   * bytes starting from (and including) that header byte.  This makes the
-   * method robust against stale bytes left in the receive buffer from a
-   * previous command.
-   *
-   * @param {number} expectedBytes - number of bytes to collect
-   * @param {number} [timeoutMs=3000] - max wait time in milliseconds
-   * @param {number|null} [headerByte=null] - if set, skip until this byte
+   * @param {number[]} header - bytes every frame starts with
+   * @param {number} size - frame length including the header
+   * @param {(frame: Uint8Array) => boolean} accept
+   * @param {number} [timeoutMs=3000]
    * @returns {Promise<Uint8Array>}
    */
-  async readResponse(expectedBytes, timeoutMs = 3000, headerByte = null) {
+  async readFrame(header, size, accept, timeoutMs = 3000) {
     if (!this.#port?.readable) {
       throw new Error("Port not readable — is the printer connected?");
     }
 
     const reader = this.#port.readable.getReader();
-    const result = new Uint8Array(expectedBytes);
-    let received = 0;
-    let timedOut = false;
-    let synced = headerByte === null; // if no header required, start collecting immediately
-
-    const timer = setTimeout(() => {
-      timedOut = true;
-      reader.cancel();
-    }, timeoutMs);
+    const timer = setTimeout(() => reader.cancel().catch(() => {}), timeoutMs);
+    let pending = [];
 
     try {
-      outer: while (received < expectedBytes) {
+      for (;;) {
         const { value, done } = await reader.read();
-        if (done) break;
-        if (!value?.length) continue;
+        if (done) {
+          throw new Error(`No response from printer within ${timeoutMs} ms`);
+        }
+        pending.push(...value);
 
-        for (let i = 0; i < value.length; i++) {
-          const byte = value[i];
-
-          if (!synced) {
-            // Discard bytes until we see the expected header byte.
-            if (byte === headerByte) {
-              synced = true;
-              result[received++] = byte;
-            }
-            continue;
-          }
-
-          result[received++] = byte;
-          if (received >= expectedBytes) break outer;
+        for (;;) {
+          const start = pending.findIndex((_, i) =>
+            header.every((byte, k) => pending[i + k] === byte),
+          );
+          // No header yet: keep the tail, which may be the start of one.
+          pending = pending.slice(start === -1 ? -(header.length - 1) : start);
+          if (start === -1 || pending.length < size) break;
+          const frame = Uint8Array.from(pending.splice(0, size));
+          if (accept(frame)) return frame;
         }
       }
     } finally {
       clearTimeout(timer);
       reader.releaseLock();
     }
-
-    if (timedOut) {
-      throw new Error(
-        `Status query timed out after ${timeoutMs} ms — no response from printer`,
-      );
-    }
-    if (received < expectedBytes) {
-      throw new Error(
-        `Incomplete response: expected ${expectedBytes} bytes, got ${received}`,
-      );
-    }
-
-    return result;
   }
 
   // ─── Private helpers ──────────────────────────────────────────

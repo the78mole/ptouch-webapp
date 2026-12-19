@@ -330,108 +330,121 @@ export function buildStatusRequest() {
   return buf;
 }
 
+/** Start of every status frame: head mark, size 32, "B" (Brother), series "0" */
+export const STATUS_HEADER = [0x80, 0x20, 0x42, 0x30];
+
+/** Size of a status frame in bytes */
+export const STATUS_SIZE = 32;
+
 /**
- * Decode the 32-byte status response packet sent by the printer.
+ * True for the answer to a status request. The printer also sends status
+ * frames on its own, e.g. when it finishes printing or on errors.
+ */
+export function isStatusReply(frame) {
+  return frame[18] === 0x00;
+}
+
+const MEDIA_TYPE = {
+  0x00: "No tape",
+  0x01: "Laminated tape",
+  0x03: "Non-laminated tape",
+  0x04: "Fabric tape",
+  0x11: "Heat-shrink 2:1",
+  0x14: "Flexible ID tape",
+  0x15: "Satin tape",
+  0x16: "Self-laminating tape",
+  0x17: "Heat-shrink 3:1",
+  0xff: "Incompatible tape",
+};
+
+const TAPE_COLOR = {
+  0x01: "White",
+  0x02: "Other",
+  0x03: "Clear",
+  0x04: "Red",
+  0x05: "Blue",
+  0x06: "Yellow",
+  0x07: "Green",
+  0x08: "Black",
+  0x09: "Clear (white text)",
+  0x20: "Matte white",
+  0x21: "Matte clear",
+  0x22: "Matte silver",
+  0x23: "Satin gold",
+  0x24: "Satin silver",
+  0x30: "Blue (D)",
+  0x31: "Red (D)",
+  0x40: "Fluorescent orange",
+  0x41: "Fluorescent yellow",
+  0x50: "Berry pink",
+  0x51: "Light gray",
+  0x52: "Lime green",
+  0x60: "Yellow (F)",
+  0x61: "Pink (F)",
+  0x62: "Blue (F)",
+  0x70: "White (heat-shrink tube)",
+  0x90: "White (Flex. ID)",
+  0x91: "Yellow (Flex. ID)",
+  0xf0: "Cleaning",
+  0xf1: "Stencil",
+  0xff: "Incompatible",
+};
+
+/** Error flags as [status byte, mask, description] */
+const ERROR_FLAGS = [
+  [8, 0x01, "No media"],
+  [8, 0x04, "Cutter jam"],
+  [8, 0x08, "Weak batteries"],
+  [8, 0x10, "Printer in use"],
+  [8, 0x40, "High-voltage adapter"],
+  [9, 0x01, "Wrong media"],
+  [9, 0x04, "Communication error"],
+  [9, 0x08, "Communication buffer full"],
+  [9, 0x10, "Cover open"],
+  [9, 0x20, "Overheating"],
+  [9, 0x80, "System error"],
+];
+
+/**
+ * Decode the battery byte: 0x20–0x24 on battery, 0x30–0x34 with AC adapter,
+ * 0x37 AC adapter without battery. Other models leave the byte at 0.
  *
- * Returns `null` when the bytes do not look like a valid response
- * (wrong header, insufficient length).
+ * @returns {{ level: number|null, ac: boolean }|null} level 0 (empty) to 4
+ *   (full), null without battery
+ */
+function parseBattery(byte) {
+  if (byte === 0x37) return { level: null, ac: true };
+  const step = byte & 0x0f;
+  const source = byte & 0xf0;
+  if ((source !== 0x20 && source !== 0x30) || step > 4) return null;
+  return { level: 4 - step, ac: source === 0x30 };
+}
+
+const hex = (byte) => `0x${byte.toString(16).padStart(2, "0")}`;
+
+/**
+ * Decode a 32-byte status frame, see [1] section 3.
  *
- * @param {Uint8Array} bytes
+ * @param {Uint8Array} bytes - a complete frame starting with STATUS_HEADER
  * @returns {{
+ *   modelCode:   number,
+ *   battery:     { level: number|null, ac: boolean }|null,
  *   tapeWidthMm: number,
  *   mediaType:   string,
  *   tapeColor:   string,
- *   textColor:   string,
- *   errors:      string[]|null,
- *   raw:         Uint8Array,
- * }|null}
+ *   errors:      string[],
+ * }}
  */
 export function parseStatusResponse(bytes) {
-  if (!bytes || bytes.length < 32) return null;
-  // Header: 0x80 (print-head mark) + 0x20 (size=32)
-  if (bytes[0] !== 0x80 || bytes[1] !== 0x20) return null;
-
-  // PT-E560BT (D460BT-family) byte layout — empirically verified:
-  // [0]  0x80  header
-  // [1]  0x20  length = 32
-  // [2]  model code
-  // [3]  country code
-  // [4]  battery / power status (0x7F = AC connected)
-  // [5]  BT / extended field
-  // [6]  status flags (not error bits)
-  // [7]  error info 1
-  // [8]  error info 2
-  // [9]  reserved
-  // [10] tape width in mm   ← media width
-  // [11] media/tape type
-  // [12..23] mode, density, phase, notification fields
-  // [24] tape colour
-  // [25] text colour
-  // [26..31] hardware settings
-
-  const MEDIA_TYPE = {
-    0x00: "No tape",
-    0x01: "Laminated tape",
-    0x03: "Non-laminated tape",
-    0x11: "Heat-shrink 2:1",
-    0x14: "TZe tape",
-    0x17: "Heat-shrink 3:1",
-    0xff: "Incompatible tape",
-  };
-
-  const TAPE_COLOR = {
-    0x01: "White",
-    0x02: "Other",
-    0x03: "Clear",
-    0x04: "Red",
-    0x05: "Blue",
-    0x06: "Yellow",
-    0x07: "Green",
-    0x08: "Black",
-    0x09: "Clear (white text)",
-    0x20: "Matte white",
-    0x21: "Matte clear",
-    0x22: "Matte silver",
-    0x40: "Fluorescent orange",
-    0x41: "Fluorescent yellow",
-    0x50: "Berry pink",
-    0x90: "White (standard)",
-  };
-
-  const TEXT_COLOR = {
-    0x01: "White",
-    0x04: "Red",
-    0x05: "Blue",
-    0x08: "Black",
-    0x0a: "Gold",
-    0x0f: "Blue (neon)",
-    0xff: "Incompatible",
-  };
-
-  const err1 = bytes[7];
-  const err2 = bytes[8];
-  const errors = [];
-  if (err1 & 0x01) errors.push("No media");
-  if (err1 & 0x02) errors.push("Tape end");
-  if (err1 & 0x04) errors.push("Cutter jam");
-  if (err1 & 0x40) errors.push("Transmission error");
-  if (err1 & 0x80) errors.push("Cover open");
-  if (err2 & 0x01) errors.push("Wrong media");
-  if (err2 & 0x02) errors.push("Buffer overflow");
-
   return {
+    modelCode: bytes[4],
+    battery: parseBattery(bytes[6]),
     tapeWidthMm: bytes[10],
-    mediaType:
-      MEDIA_TYPE[bytes[11]] ??
-      `Unknown (0x${bytes[11].toString(16).padStart(2, "0")})`,
-    tapeColor:
-      TAPE_COLOR[bytes[24]] ??
-      `Unknown (0x${bytes[24].toString(16).padStart(2, "0")})`,
-    textColor:
-      TEXT_COLOR[bytes[25]] ??
-      `Unknown (0x${bytes[25].toString(16).padStart(2, "0")})`,
-    errors: errors.length ? errors : null,
-    raw: bytes,
+    mediaType: MEDIA_TYPE[bytes[11]] ?? `Unknown (${hex(bytes[11])})`,
+    tapeColor: TAPE_COLOR[bytes[24]] ?? `Unknown (${hex(bytes[24])})`,
+    errors: ERROR_FLAGS.filter(([i, mask]) => bytes[i] & mask).map(
+      ([, , text]) => text,
+    ),
   };
 }
 

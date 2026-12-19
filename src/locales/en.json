@@ -82,6 +82,14 @@
     "copies_dec_aria": "Decrease copies",
     "copies_inc_aria": "Increase copies"
   },
+  "printer": {
+    "unknown": "The printer model could not be identified. Half cut and automatic cutting may not work as expected.",
+    "untested": "This app has not been tested with the {{model}} yet. Try two labels first.",
+    "incompatible": "The {{model}} has a different print head (360 dpi) and is not supported. Labels will not print correctly.",
+    "no_half_cut": "The {{model}} has no half cutter: labels come out as one strip without cuts between them.",
+    "manual_cut": "The {{model}} has no automatic cutter: cut the tape with the lever on the printer.",
+    "tape_width": "The loaded {{width}} mm tape cannot be selected in this app."
+  },
   "print": {
     "print_btn": "\ud83d\udda8 Print Label",
     "printing": "\u23f3 Printing\u2026",
@@ -102,10 +110,10 @@
     "print_error": "Print error: {{msg}}",
     "cut_sent": "Tape cut \u2713",
     "cut_error": "Cut error: {{msg}}",
-    "invalid_status": "Invalid status response",
     "query_error": "Query error: {{msg}}",
     "connection_failed": "Connection failed: {{msg}}",
     "batch_sent": "Batch sent: {{count}} labels \u2713",
-    "batch_stopped": "Stopped after {{sent}} of {{total}} labels"
+    "batch_stopped": "Stopped after {{sent}} of {{total}} labels",
+    "printer_error": "Printer reports: {{msg}}"
   }
 }

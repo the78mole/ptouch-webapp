@@ -82,6 +82,14 @@
     "copies_dec_aria": "Kopien verringern",
     "copies_inc_aria": "Kopien erh\u00f6hen"
   },
+  "printer": {
+    "unknown": "Das Druckermodell wurde nicht erkannt. Halbschnitt und automatisches Schneiden funktionieren eventuell nicht wie erwartet.",
+    "untested": "Diese App wurde mit dem {{model}} noch nicht getestet. Bitte zuerst zwei Etiketten probieren.",
+    "incompatible": "{{model}}: anderer Druckkopf (360 dpi), nicht unterst\u00fctzt. Etiketten werden nicht korrekt gedruckt.",
+    "no_half_cut": "Der {{model}} hat keinen Halbschneider: Die Etiketten kommen als ein Streifen ohne Schnitte dazwischen heraus.",
+    "manual_cut": "Der {{model}} hat keinen automatischen Schneider: Das Band mit dem Hebel am Drucker abschneiden.",
+    "tape_width": "Das eingelegte {{width}}-mm-Band ist in dieser App nicht ausw\u00e4hlbar."
+  },
   "print": {
     "print_btn": "\ud83d\udda8 Etikett drucken",
     "printing": "\u23f3 Drucke\u2026",
@@ -102,10 +110,10 @@
     "print_error": "Druckfehler: {{msg}}",
     "cut_sent": "Band geschnitten \u2713",
     "cut_error": "Schneidefehler: {{msg}}",
-    "invalid_status": "Ung\u00fcltige Statusantwort",
     "query_error": "Abfragefehler: {{msg}}",
     "connection_failed": "Verbindung fehlgeschlagen: {{msg}}",
     "batch_sent": "Stapel gesendet: {{count}} Etiketten \u2713",
-    "batch_stopped": "Nach {{sent}} von {{total}} Etiketten gestoppt"
+    "batch_stopped": "Nach {{sent}} von {{total}} Etiketten gestoppt",
+    "printer_error": "Drucker meldet: {{msg}}"
   }
 }

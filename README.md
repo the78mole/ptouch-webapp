@@ -138,6 +138,26 @@ small systemd service.
 
 ---
 
+## Supported Printers
+
+After connecting, the app asks the printer for its model, battery level, tape
+and errors, selects the loaded tape width and adapts to what the model can do.
+
+| Model                          | Half cut | Automatic cut | Status                                |
+| ------------------------------ | -------- | ------------- | ------------------------------------- |
+| PT-E560BT                      | yes      | yes           | **tested**                            |
+| PT-E510                        | yes      | yes           | same documented commands, untested    |
+| PT-E310BT                      | no       | no            | same documented commands, untested    |
+| PT-D410, PT-D460BT             | no       | no            | same command family, untested         |
+| PT-D610BT                      | no       | yes           | same command family, untested         |
+| PT-E550W, PT-P750W             | yes      | yes           | slightly different commands, untested |
+| PT-P710BT                      | no       | yes           | slightly different commands, untested |
+| PT-P900, P900W, P950NW, P910BT | yes      | yes           | not supported (360 dpi print head)    |
+
+The data lives in [`src/printers.js`](src/printers.js).
+
+---
+
 ## Batch Printing
 
 Switch to **Batch list** to print many different labels in one go:
@@ -264,6 +284,7 @@ ptouch-webapp/
     ├── batch.js        # Batch list table, Excel paste & persistence
     ├── import.js       # CSV / Excel parsing & column detection
     ├── importDialog.js # Column picker shown before importing
+    ├── printers.js     # Known printer models & their capabilities
     ├── protocol.js     # Brother raster commands & canvas rasterization
     └── app.js          # UI event wiring & canvas rendering
 ```

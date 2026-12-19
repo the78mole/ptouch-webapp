@@ -55,6 +55,11 @@
   transform: translateX(1rem); /* 16 px */
 }
 
+.toggle-input:disabled + .toggle-track {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .toggle-input:focus-visible + .toggle-track {
   outline: 2px solid #3b82f6;
   outline-offset: 2px;
