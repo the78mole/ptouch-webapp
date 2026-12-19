@@ -58,6 +58,11 @@ export function getLocale() {
   return _locale;
 }
 
+/** Available locales as [code, name in that language] pairs. */
+export function getLocales() {
+  return Object.entries(LOCALES).map(([code, l]) => [code, l.language_name]);
+}
+
 /**
  * Switch locale, persist the choice and refresh all translated DOM nodes.
  * Dispatches a 'localechange' CustomEvent so callers can update dynamic text.

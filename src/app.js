@@ -7,12 +7,18 @@
 
 import "./style.css";
 import QRCode from "qrcode";
-import { SerialManager } from "./serial.js";
+import { SerialManager, PortOpenError } from "./serial.js";
 import { findModel } from "./printers.js";
 import { BatchGrid, clampCopies } from "./batch.js";
 import { readSheets } from "./import.js";
 import { openImportDialog } from "./importDialog.js";
-import { t, getLocale, setLocale, applyTranslations } from "./i18n.js";
+import {
+  t,
+  getLocale,
+  getLocales,
+  setLocale,
+  applyTranslations,
+} from "./i18n.js";
 import {
   buildPrintJob,
   buildSeries,
@@ -38,11 +44,8 @@ const LABEL_MIN_WIDTH_DOTS = 40;
 // ─── App version (injected at build time by vite.config.js define) ───────────
 /* global __APP_VERSION__, __APP_BUILD_DATE__ */
 
-const _versionText = `${__APP_VERSION__} · ${__APP_BUILD_DATE__}`;
-const appVersionEl = document.getElementById("app-version");
-const appVersionMobileEl = document.getElementById("app-version-mobile");
-if (appVersionEl) appVersionEl.textContent = _versionText;
-if (appVersionMobileEl) appVersionMobileEl.textContent = _versionText;
+document.getElementById("app-version").textContent =
+  `${__APP_VERSION__} · ${__APP_BUILD_DATE__}`;
 
 // ─── Serial manager ─────────────────────────────────────────────────────────
 
@@ -70,11 +73,8 @@ const btHelpShow = /** @type {HTMLButtonElement}   */ (
   document.getElementById("bt-help-show")
 );
 
-const langEnBtn = /** @type {HTMLButtonElement} */ (
-  document.getElementById("lang-en")
-);
-const langDeBtn = /** @type {HTMLButtonElement} */ (
-  document.getElementById("lang-de")
+const langSelect = /** @type {HTMLSelectElement} */ (
+  document.getElementById("lang-select")
 );
 
 const logToggle = /** @type {HTMLInputElement}   */ (
@@ -137,6 +137,21 @@ const queryBtn = /** @type {HTMLButtonElement}  */ (
 );
 const tapeInfoEl = /** @type {HTMLSpanElement}     */ (
   document.getElementById("tape-info")
+);
+const printerEmptyEl = /** @type {HTMLParagraphElement} */ (
+  document.getElementById("printer-empty")
+);
+const printerDetailsEl = /** @type {HTMLDListElement} */ (
+  document.getElementById("printer-details")
+);
+const printerModelEl = /** @type {HTMLElement} */ (
+  document.getElementById("printer-model")
+);
+const printerBatteryEl = /** @type {HTMLElement} */ (
+  document.getElementById("printer-battery")
+);
+const printerCutterEl = /** @type {HTMLElement} */ (
+  document.getElementById("printer-cutter")
 );
 const printerNotesEl = /** @type {HTMLUListElement} */ (
   document.getElementById("printer-notes")
@@ -294,14 +309,30 @@ connectBtn.addEventListener("click", async () => {
       log("warn", "Printer did not report its status:", err.message);
     });
   } catch (err) {
-    console.error("Connection failed:", err);
-    log("error", "Connection failed:", err.message);
-    showToast(t("toast.connection_failed", { msg: err.message }), "error");
     serial.onStatusChange?.("disconnected");
+    if (err.name === "NotFoundError") {
+      log("info", "No port selected.");
+      return;
+    }
+    log("error", "Connection failed:", err.message);
+    showToast(
+      err instanceof PortOpenError
+        ? openErrorText()
+        : t("toast.connection_failed", { msg: err.message }),
+      "error",
+    );
   } finally {
     connectBtn.disabled = false;
   }
 });
+
+/** What to check when the port does not open, for the user's system. */
+function openErrorText() {
+  const isLinux = /Linux/.test(navigator.userAgent);
+  return [t("toast.open_failed"), isLinux && t("toast.open_failed_linux")]
+    .filter(Boolean)
+    .join("\n\n");
+}
 
 // ─── Canvas rendering ────────────────────────────────────────────────────────
 
@@ -682,16 +713,11 @@ document.getElementById("batch-clear").addEventListener("click", () => {
 
 // ─── Language switcher ──────────────────────────────────────────────────────
 
-/** Reflect the active locale in the flag buttons via aria-pressed. */
-function updateLangButtons() {
-  const active = getLocale();
-  langEnBtn.setAttribute("aria-pressed", String(active === "en"));
-  langDeBtn.setAttribute("aria-pressed", String(active === "de"));
+for (const [code, name] of getLocales()) {
+  langSelect.add(new Option(name, code));
 }
-
-langEnBtn.addEventListener("click", () => setLocale("en"));
-langDeBtn.addEventListener("click", () => setLocale("de"));
-document.addEventListener("localechange", updateLangButtons);
+langSelect.value = getLocale();
+langSelect.addEventListener("change", () => setLocale(langSelect.value));
 
 // ─── Bluetooth help box ───────────────────────────────────────────────────────
 
@@ -924,28 +950,21 @@ stopBtn.addEventListener("click", () => {
 /** Show what is known about the connected printer. */
 function updatePrinterUi() {
   const connected = _connectionStatus === "connected";
-  if (connected) {
-    statusText.textContent = [
-      printer.model?.name ?? serial.deviceName ?? t("status.connected"),
-      batteryText(printer.status?.battery),
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  }
+  const { model, status, checked } = printer;
+  const name = model?.name ?? serial.deviceName ?? t("status.connected");
+  if (connected) statusText.textContent = name;
 
-  const { status } = printer;
-  tapeInfoEl.textContent = status ? tapeText(status) : t("tape.not_queried");
-  tapeInfoEl.className = `text-xs truncate ${
-    !status
-      ? "text-zinc-400 italic"
-      : status.errors.length
-        ? "text-yellow-400"
-        : "text-green-400"
-  }`;
+  printerEmptyEl.classList.toggle("hidden", connected);
+  printerDetailsEl.classList.toggle("hidden", !connected);
+  printerDetailsEl.classList.toggle("grid", connected);
+  printerModelEl.textContent = name;
+  printerBatteryEl.textContent = batteryText(status?.battery) || "–";
+  tapeInfoEl.textContent = status ? tapeText(status) : "–";
+  printerCutterEl.textContent = cutterText(model);
 
-  halfCutInput.disabled = printer.model?.halfCut === false;
+  halfCutInput.disabled = model?.halfCut === false;
 
-  const notes = connected && printer.checked ? printerNotes() : [];
+  const notes = connected && checked ? printerNotes() : [];
   printerNotesEl.replaceChildren(
     ...notes.map((note) => {
       const li = document.createElement("li");
@@ -955,6 +974,12 @@ function updatePrinterUi() {
   );
 }
 
+function cutterText(model) {
+  if (!model) return "–";
+  if (!model.autoCut) return t("printer.cutter_manual");
+  return t(model.halfCut ? "printer.cutter_half" : "printer.cutter_full");
+}
+
 /** @returns {string} e.g. "🔋 3/4 ⚡", or "" if the printer does not say */
 function batteryText(battery) {
   if (!battery) return "";
@@ -962,17 +987,18 @@ function batteryText(battery) {
   return `${battery.level ? "🔋" : "🪫"} ${battery.level}/4${battery.ac ? " ⚡" : ""}`;
 }
 
-function tapeText({ tapeWidthMm, mediaType, tapeColor, errors }) {
-  const tape = tapeWidthMm
+function tapeText({ tapeWidthMm, mediaType, tapeColor }) {
+  return tapeWidthMm
     ? `${tapeWidthMm} mm • ${mediaType} • ${tapeColor}`
     : mediaType;
-  return errors.length ? `${tape} ⚠ ${errors.join(", ")}` : tape;
 }
 
-/** Limitations of the connected printer the user should know about. */
+/** Errors and limitations of the connected printer. */
 function printerNotes() {
   const { model, status } = printer;
   const notes = [];
+  if (status?.errors.length)
+    notes.push(t("toast.printer_error", { msg: status.errors.join(", ") }));
   if (!model) {
     notes.push(t("printer.unknown"));
   } else if (model.support === "incompatible") {
@@ -1091,6 +1117,7 @@ function showToast(message, type = "info") {
     toast.id = "toast";
     toast.className =
       "fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-3 rounded-xl " +
+      "w-max max-w-[min(36rem,calc(100vw-2rem))] whitespace-pre-line " +
       "text-sm font-medium shadow-xl transition-all duration-300 z-50";
     document.body.appendChild(toast);
   }
@@ -1116,14 +1143,16 @@ function showToast(message, type = "info") {
   toast.style.opacity = "1";
 
   clearTimeout(toastTimeout);
-  toastTimeout = setTimeout(() => {
-    toast.style.opacity = "0";
-  }, 3000);
+  toastTimeout = setTimeout(
+    () => {
+      toast.style.opacity = "0";
+    },
+    Math.max(3000, message.length * 60),
+  ); // longer texts take longer to read
 }
 
 // ─── Initialise ──────────────────────────────────────────────────────────────
 
 applyTranslations();
-updateLangButtons();
 serial.onStatusChange?.(_connectionStatus); // apply translated initial status
 scheduleRender();

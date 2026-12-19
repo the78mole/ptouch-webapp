@@ -16,6 +16,9 @@ const CHUNK_SIZE = 512;
 /** Delay (ms) between consecutive chunks */
 const INTER_CHUNK_DELAY_MS = 10;
 
+/** The selected port could not be opened, e.g. because the printer is off. */
+export class PortOpenError extends Error {}
+
 export class SerialManager {
   #port = null;
   #writer = null;
@@ -88,19 +91,7 @@ export class SerialManager {
       await this.#port.open({ baudRate: 115200 });
     } catch (err) {
       this.#port = null;
-      // Produce an actionable message depending on the error text.
-      const msg = err.message ?? String(err);
-      let hint = "";
-      if (msg.includes("open serial port") || msg.includes("Failed to open")) {
-        hint =
-          " Possible causes: (1) Serial port permission denied — run " +
-          "`sudo usermod -a -G dialout $USER` and re-login; " +
-          "(2) Port in use by another app (ModemManager?) — try " +
-          "`sudo systemctl stop ModemManager`; " +
-          "(3) For Bluetooth: bind rfcomm first with " +
-          "`sudo rfcomm bind 0 <MAC>`.";
-      }
-      throw new Error(msg + hint);
+      throw new PortOpenError(err.message, { cause: err });
     }
 
     this.#writer = this.#port.writable.getWriter();

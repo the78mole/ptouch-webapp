@@ -1,10 +1,12 @@
 {
+  "language_name": "Deutsch",
   "header": {
     "connect": "Drucker verbinden",
     "disconnect": "Trennen",
     "connecting": "Verbinde\u2026",
     "log": "Log",
-    "help": "Hilfe"
+    "help": "Hilfe",
+    "language": "Sprache"
   },
   "status": {
     "disconnected": "Getrennt",
@@ -71,9 +73,6 @@
   "tape": {
     "title": "Band & Druck",
     "width": "Bandbreite",
-    "not_queried": "Nicht abgefragt",
-    "query_btn": "\ud83d\udd0d Abfragen",
-    "query_title": "Band- und Medieninfo vom Drucker lesen",
     "half_cut": "Halbschnitt zwischen Etiketten",
     "half_cut_desc": "Teildurchschnitt f\u00fcr leichtes Abrei\u00dfen",
     "chain_print": "Letztes Etikett im Drucker lassen",
@@ -83,6 +82,17 @@
     "copies_inc_aria": "Kopien erh\u00f6hen"
   },
   "printer": {
+    "title": "Drucker",
+    "refresh": "Aktualisieren",
+    "refresh_title": "Modell, Batterie und Band vom Drucker lesen",
+    "not_connected": "Kein Drucker verbunden. Drucker einschalten und auf \u201eDrucker verbinden\u201c klicken.",
+    "model": "Modell",
+    "battery": "Batterie",
+    "tape": "Eingelegtes Band",
+    "cutter": "Schneider",
+    "cutter_half": "Automatisch, mit Halbschnitt",
+    "cutter_full": "Automatisch, ohne Halbschnitt",
+    "cutter_manual": "Manuell",
     "unknown": "Das Druckermodell wurde nicht erkannt. Halbschnitt und automatisches Schneiden funktionieren eventuell nicht wie erwartet.",
     "untested": "Diese App wurde mit dem {{model}} noch nicht getestet. Bitte zuerst zwei Etiketten probieren.",
     "incompatible": "{{model}}: anderer Druckkopf (360 dpi), nicht unterst\u00fctzt. Etiketten werden nicht korrekt gedruckt.",
@@ -114,6 +124,8 @@
     "connection_failed": "Verbindung fehlgeschlagen: {{msg}}",
     "batch_sent": "Stapel gesendet: {{count}} Etiketten \u2713",
     "batch_stopped": "Nach {{sent}} von {{total}} Etiketten gestoppt",
-    "printer_error": "Drucker meldet: {{msg}}"
+    "printer_error": "Drucker meldet: {{msg}}",
+    "open_failed": "Verbindung zum Drucker nicht m\u00f6glich. Ist er eingeschaltet (er schaltet sich bei Nichtbenutzung selbst aus) und wird er nicht von einem anderen Tab oder Programm verwendet? Bei Bluetooth den anderen Port versuchen, falls zwei angezeigt werden.",
+    "open_failed_linux": "Unter Linux au\u00dferdem pr\u00fcfen, ob Sie in der Gruppe \u201edialout\u201c sind und der Drucker bei Bluetooth mit rfcomm verbunden ist (siehe Hilfe)."
   }
 }

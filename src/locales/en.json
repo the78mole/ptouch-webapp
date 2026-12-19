@@ -1,10 +1,12 @@
 {
+  "language_name": "English",
   "header": {
     "connect": "Connect Printer",
     "disconnect": "Disconnect",
     "connecting": "Connecting\u2026",
     "log": "Log",
-    "help": "Help"
+    "help": "Help",
+    "language": "Language"
   },
   "status": {
     "disconnected": "Disconnected",
@@ -71,9 +73,6 @@
   "tape": {
     "title": "Tape & Print",
     "width": "Tape Width",
-    "not_queried": "Not queried",
-    "query_btn": "\ud83d\udd0d Query",
-    "query_title": "Read tape & media info from printer",
     "half_cut": "Half-Cut Between Labels",
     "half_cut_desc": "Partial cut for easy tear-off",
     "chain_print": "Keep Last Label in Printer",
@@ -83,6 +82,17 @@
     "copies_inc_aria": "Increase copies"
   },
   "printer": {
+    "title": "Printer",
+    "refresh": "Refresh",
+    "refresh_title": "Read model, battery and tape from the printer",
+    "not_connected": "No printer connected. Switch the printer on and click Connect Printer.",
+    "model": "Model",
+    "battery": "Battery",
+    "tape": "Loaded tape",
+    "cutter": "Cutter",
+    "cutter_half": "Automatic, with half cut",
+    "cutter_full": "Automatic, no half cut",
+    "cutter_manual": "Manual",
     "unknown": "The printer model could not be identified. Half cut and automatic cutting may not work as expected.",
     "untested": "This app has not been tested with the {{model}} yet. Try two labels first.",
     "incompatible": "The {{model}} has a different print head (360 dpi) and is not supported. Labels will not print correctly.",
@@ -114,6 +124,8 @@
     "connection_failed": "Connection failed: {{msg}}",
     "batch_sent": "Batch sent: {{count}} labels \u2713",
     "batch_stopped": "Stopped after {{sent}} of {{total}} labels",
-    "printer_error": "Printer reports: {{msg}}"
+    "printer_error": "Printer reports: {{msg}}",
+    "open_failed": "Could not connect to the printer. Check that it is switched on (it turns itself off when idle), and that no other tab or program is using it. With Bluetooth, try the other port if the list shows two.",
+    "open_failed_linux": "On Linux, also check that you are in the \u201cdialout\u201d group and, for Bluetooth, that the printer is bound with rfcomm (see Help)."
   }
 }
