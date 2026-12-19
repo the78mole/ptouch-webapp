@@ -1,0 +1,16 @@
+services:
+  ptouch-webapp:
+    build: .
+    image: ptouch-webapp
+    restart: unless-stopped
+    ports:
+      # Plain HTTP is bound to this machine only: browsers disable Web Serial
+      # on http:// for any address other than localhost.
+      - "127.0.0.1:8080:80"
+      - "8443:443"
+    volumes:
+      # Keeps the self-signed certificate authority across updates.
+      - caddy_data:/data
+
+volumes:
+  caddy_data:

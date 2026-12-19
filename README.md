@@ -195,6 +195,27 @@ For deployment, host the `dist/` folder on any HTTPS-capable static host
 
 ---
 
+## Deployment — Docker
+
+No Node.js required on the host:
+
+```bash
+docker compose up -d --build
+```
+
+| Browser runs on       | Open                                                   |
+| --------------------- | ------------------------------------------------------ |
+| The Docker host       | `http://localhost:8080`                                |
+| Another device on LAN | `https://<host>:8443` (accept the certificate warning) |
+
+The container only serves the web page. The printer is connected to the computer
+running the **browser**, so no USB or Bluetooth passthrough is needed.
+
+To put the app behind your own reverse proxy with a trusted certificate, attach
+the proxy to the same Docker network and forward to port 80 of the container.
+
+---
+
 ## Deployment — GitHub Pages
 
 The app is automatically deployed to
