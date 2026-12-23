@@ -2,6 +2,7 @@
   "language_name": "Polski",
   "header": {
     "connect": "Po\u0142\u0105cz drukark\u0119",
+    "connect_usb": "Po\u0142\u0105cz przez USB",
     "disconnect": "Roz\u0142\u0105cz",
     "connecting": "\u0141\u0105czenie\u2026",
     "log": "Log",
@@ -143,17 +144,25 @@
   },
   "toast": {
     "not_connected": "Najpierw po\u0142\u0105cz drukark\u0119.",
-    "print_sent": "Wys\u0142ano do druku \u2713",
     "print_error": "B\u0142\u0105d druku: {{msg}}",
     "cut_sent": "Ta\u015bma uci\u0119ta \u2713",
     "cut_error": "B\u0142\u0105d ci\u0119cia: {{msg}}",
     "query_error": "Nie uda\u0142o si\u0119 odczyta\u0107 stanu drukarki: {{msg}}",
     "connection_failed": "Po\u0142\u0105czenie nie powiod\u0142o si\u0119: {{msg}}",
-    "batch_sent": "Lista wys\u0142ana, etykiety: {{count}} \u2713",
     "batch_stopped": "Zatrzymano. Wys\u0142ane etykiety: {{sent}} z {{total}}",
     "printer_error": "Drukarka zg\u0142asza: {{msg}}",
     "open_failed": "Nie uda\u0142o si\u0119 po\u0142\u0105czy\u0107 z drukark\u0105. Sprawd\u017a, czy jest w\u0142\u0105czona (nieu\u017cywana sama si\u0119 wy\u0142\u0105cza) i czy nie korzysta z niej inna karta lub program. Przy Bluetooth spr\u00f3buj drugiego portu, je\u015bli na li\u015bcie s\u0105 dwa.",
-    "open_failed_linux": "W systemie Linux sprawd\u017a te\u017c, czy nale\u017cysz do grupy \u201edialout\u201d, a przy Bluetooth, czy drukarka jest pod\u0142\u0105czona przez rfcomm (zobacz Pomoc)."
+    "open_failed_linux": "W systemie Linux sprawd\u017a te\u017c, czy nale\u017cysz do grupy \u201edialout\u201d, a przy Bluetooth, czy drukarka jest pod\u0142\u0105czona przez rfcomm (zobacz Pomoc).",
+    "printed": "Wydrukowano \u2713",
+    "batch_printed": "Lista wydrukowana, etykiety: {{count}} \u2713",
+    "print_unconfirmed": "Wszystko wys\u0142ano, ale drukarka nie potwierdzi\u0142a zako\u0144czenia druku.",
+    "wrong_tape": "W\u0142o\u017cona jest ta\u015bma {{loaded}} mm, a wybrano {{selected}} mm",
+    "no_response": "drukarka nie odpowiada",
+    "connection_lost": "utracono po\u0142\u0105czenie z drukark\u0105",
+    "write_timeout": "drukarka nie przyjmuje danych. Je\u015bli si\u0119 zawiesi\u0142a, wy\u0142\u0105cz j\u0105 i w\u0142\u0105cz ponownie.",
+    "open_failed_usb": "Nie uda\u0142o si\u0119 otworzy\u0107 drukarki przez USB. Sprawd\u017a, czy nie korzysta z niej inna karta lub program.",
+    "open_failed_usb_windows": "W systemie Windows sterownik Brother blokuje dost\u0119p z przegl\u0105darki. U\u017cyj Bluetooth albo przypisz drukarce sterownik WinUSB programem Zadig.",
+    "open_failed_usb_linux": "W systemie Linux potrzebna jest regu\u0142a udev dla drukarki Brother, a czasem tak\u017ce usuni\u0119cie modu\u0142u usblp (zobacz README)."
   },
   "printer_errors": {
     "no_media": "brak ta\u015bmy",

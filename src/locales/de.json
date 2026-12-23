@@ -2,6 +2,7 @@
   "language_name": "Deutsch",
   "header": {
     "connect": "Drucker verbinden",
+    "connect_usb": "\u00dcber USB verbinden",
     "disconnect": "Trennen",
     "connecting": "Verbinde\u2026",
     "log": "Log",
@@ -143,17 +144,25 @@
   },
   "toast": {
     "not_connected": "Bitte erst Drucker verbinden.",
-    "print_sent": "Druckauftrag gesendet \u2713",
     "print_error": "Druckfehler: {{msg}}",
     "cut_sent": "Band geschnitten \u2713",
     "cut_error": "Schneidefehler: {{msg}}",
     "query_error": "Abfragefehler: {{msg}}",
     "connection_failed": "Verbindung fehlgeschlagen: {{msg}}",
-    "batch_sent": "Stapel gesendet: {{count}} Etiketten \u2713",
     "batch_stopped": "Nach {{sent}} von {{total}} Etiketten gestoppt",
     "printer_error": "Drucker meldet: {{msg}}",
     "open_failed": "Verbindung zum Drucker nicht m\u00f6glich. Ist er eingeschaltet (er schaltet sich bei Nichtbenutzung selbst aus) und wird er nicht von einem anderen Tab oder Programm verwendet? Bei Bluetooth den anderen Port versuchen, falls zwei angezeigt werden.",
-    "open_failed_linux": "Unter Linux au\u00dferdem pr\u00fcfen, ob Sie in der Gruppe \u201edialout\u201c sind und der Drucker bei Bluetooth mit rfcomm verbunden ist (siehe Hilfe)."
+    "open_failed_linux": "Unter Linux au\u00dferdem pr\u00fcfen, ob Sie in der Gruppe \u201edialout\u201c sind und der Drucker bei Bluetooth mit rfcomm verbunden ist (siehe Hilfe).",
+    "printed": "Gedruckt \u2713",
+    "batch_printed": "Stapel gedruckt: {{count}} Etiketten \u2713",
+    "print_unconfirmed": "Alles gesendet, aber der Drucker hat nicht best\u00e4tigt, dass er fertig ist.",
+    "wrong_tape": "Eingelegt ist {{loaded}}-mm-Band, ausgew\u00e4hlt sind {{selected}} mm",
+    "no_response": "der Drucker antwortet nicht",
+    "connection_lost": "die Verbindung zum Drucker ist abgebrochen",
+    "write_timeout": "der Drucker nimmt keine Daten an. Falls er h\u00e4ngt, bitte aus- und wieder einschalten.",
+    "open_failed_usb": "Der Drucker l\u00e4sst sich \u00fcber USB nicht \u00f6ffnen. Wird er von einem anderen Tab oder Programm verwendet?",
+    "open_failed_usb_windows": "Unter Windows sperrt der Brother-Treiber den Zugriff aus dem Browser. Bluetooth verwenden oder dem Drucker mit Zadig den WinUSB-Treiber zuweisen.",
+    "open_failed_usb_linux": "Unter Linux ist eine udev-Regel f\u00fcr den Brother-Drucker n\u00f6tig, eventuell muss auch das Modul usblp entladen werden (siehe README)."
   },
   "printer_errors": {
     "no_media": "kein Band",

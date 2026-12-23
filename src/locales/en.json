@@ -2,6 +2,7 @@
   "language_name": "English",
   "header": {
     "connect": "Connect Printer",
+    "connect_usb": "Connect over USB",
     "disconnect": "Disconnect",
     "connecting": "Connecting\u2026",
     "log": "Log",
@@ -143,17 +144,25 @@
   },
   "toast": {
     "not_connected": "Please connect to the printer first.",
-    "print_sent": "Print job sent \u2713",
     "print_error": "Print error: {{msg}}",
     "cut_sent": "Tape cut \u2713",
     "cut_error": "Cut error: {{msg}}",
     "query_error": "Query error: {{msg}}",
     "connection_failed": "Connection failed: {{msg}}",
-    "batch_sent": "Batch sent: {{count}} labels \u2713",
     "batch_stopped": "Stopped after {{sent}} of {{total}} labels",
     "printer_error": "Printer reports: {{msg}}",
     "open_failed": "Could not connect to the printer. Check that it is switched on (it turns itself off when idle), and that no other tab or program is using it. With Bluetooth, try the other port if the list shows two.",
-    "open_failed_linux": "On Linux, also check that you are in the \u201cdialout\u201d group and, for Bluetooth, that the printer is bound with rfcomm (see Help)."
+    "open_failed_linux": "On Linux, also check that you are in the \u201cdialout\u201d group and, for Bluetooth, that the printer is bound with rfcomm (see Help).",
+    "printed": "Printed \u2713",
+    "batch_printed": "Batch printed: {{count}} labels \u2713",
+    "print_unconfirmed": "Everything was sent, but the printer did not confirm that it is done.",
+    "wrong_tape": "{{loaded}} mm tape is loaded, but {{selected}} mm is selected",
+    "no_response": "the printer does not answer",
+    "connection_lost": "the connection to the printer was lost",
+    "write_timeout": "the printer does not accept data. If it hangs, switch it off and on again.",
+    "open_failed_usb": "Could not open the printer over USB. Check that no other tab or program is using it.",
+    "open_failed_usb_windows": "On Windows, the Brother driver blocks access from the browser. Use Bluetooth, or assign the WinUSB driver to the printer with Zadig.",
+    "open_failed_usb_linux": "On Linux, a udev rule for the Brother printer is needed, and the usblp module may have to be unloaded (see README)."
   },
   "printer_errors": {
     "no_media": "no tape",

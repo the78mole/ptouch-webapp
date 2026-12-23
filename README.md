@@ -2,11 +2,10 @@
 
 A modern, client-side Single-Page Application (SPA) for designing and printing
 labels on a **Brother PT-E560BTVP** (and compatible TZe-tape PT-E/PT-P series
-printers) via **Web Serial**.
+printers) directly from the browser.
 
-Works over both **USB** (direct connection) and **Bluetooth Classic (SPP)** via
-the operating system's virtual COM port — no driver installation required on
-modern operating systems.
+Works over **Bluetooth Classic (SPP)** via Web Serial and over **USB** via
+WebUSB.
 
 Built with **Vite 8**, **Tailwind CSS v4**, and vanilla **ES2022+ JavaScript**.
 No backend required — everything runs entirely in the browser.
@@ -14,24 +13,25 @@ No backend required — everything runs entirely in the browser.
 > **Why Web Serial instead of Web Bluetooth?**
 > The PT-E560BT uses Bluetooth Classic (SPP profile), not Bluetooth Low Energy
 > (BLE). Web Bluetooth only supports BLE, making it incompatible with this
-> device. Web Serial works because both USB and paired Bluetooth SPP connections
-> are exposed by the OS as standard virtual serial ports.
+> device. Web Serial works because paired Bluetooth SPP devices are available
+> as serial ports.
 
 ---
 
 ## Features
 
-| Feature                   | Details                                          |
-| ------------------------- | ------------------------------------------------ |
-| 🔌 Web Serial             | Connects via USB or paired Bluetooth COM port    |
+| Feature                    | Details                                          |
+| -------------------------- | ------------------------------------------------ |
+| 🔌 Web Serial / WebUSB     | Connects via paired Bluetooth or USB             |
 | 🖨 Brother Raster Protocol | Full ESC/P command set for PT-E series           |
-| ✂ Half-Cut                | `ESC i K` bit 2 between labels for easy tear-off |
-| 🔗 Chain Printing         | `ESC i K` bit 3 off to minimise tape waste       |
-| 🔢 Copies                 | Print N copies with a single button press        |
-| 📋 Batch List             | Print a list of labels pasted from Excel         |
+| ✂ Half-Cut                 | `ESC i K` bit 2 between labels for easy tear-off |
+| 🔗 Chain Printing          | `ESC i K` bit 3 off to minimise tape waste       |
+| 🔢 Copies                  | Print N copies with a single button press        |
+| 🛡 Checks                  | Refuses wrong tape, waits until printing is done |
+| 📋 Batch List              | Print a list of labels pasted from Excel         |
 | 👁 Live Preview            | Real-time canvas preview updates as you type     |
-| 📐 Multi-width tapes      | Supports 12 mm, 18 mm, and 24 mm TZe tapes       |
-| 📱 Mobile-first UI        | Responsive dark-mode interface                   |
+| 📐 Multi-width tapes       | Supports 12 mm, 18 mm, and 24 mm TZe tapes       |
+| 📱 Mobile-first UI         | Responsive dark-mode interface                   |
 
 ---
 
@@ -53,12 +53,20 @@ Web Serial is a **privileged API** with strict requirements:
 
 ### USB Connection
 
-1. Plug the printer into a USB port on your computer.
-2. Open the web app and click **Connect Printer**.
-3. A browser dialog lists all available serial/USB devices. Select the entry
-   for the Brother printer (it may appear as _USB Serial Device_, _USB VID:PID_,
-   or similar, depending on the OS).
-4. Click **Connect** in the dialog. The status indicator turns green.
+On USB the printer is a printer, not a serial port, so the app uses WebUSB.
+
+1. Plug the printer into a USB port on your computer and switch it on.
+2. Open the web app and click **Connect over USB** in the _Printer_
+   card.
+3. Select the printer in the browser dialog and click **Connect**. The status
+   indicator turns green.
+
+**Windows:** the installed Brother driver blocks access from the browser. Use
+Bluetooth, or assign the WinUSB driver to the printer with
+[Zadig](https://zadig.akeo.ie/) (the printer is then no longer available to
+other programs).
+
+**Linux:** see [USB on Linux](#usb-on-linux).
 
 ### Bluetooth — Windows / macOS
 
@@ -77,7 +85,7 @@ then treats it like any other serial port.
 
 #### Serial Port Permissions
 
-By default, serial/USB devices on Linux are owned by the `dialout` group.
+By default, serial devices on Linux are owned by the `dialout` group.
 Without membership in that group the browser will either fail silently or the
 port will not appear in the picker.
 
@@ -94,9 +102,17 @@ sudo usermod -a -G uucp $USER
 
 #### USB on Linux
 
-Once in the `dialout` group, plug in the printer. It will appear as
-`/dev/ttyUSB0` or `/dev/ttyACM0`. Click **Connect Printer** in the app and
-select that device from the port picker.
+Allow access to Brother USB devices with a udev rule, then plug the printer in
+again:
+
+```bash
+echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="04f9", MODE="0660", TAG+="uaccess"' |
+  sudo tee /etc/udev/rules.d/70-ptouch.rules
+sudo udevadm control --reload-rules
+```
+
+If the app still cannot open the printer, the kernel's printer module may have
+claimed it: `sudo modprobe -r usblp`.
 
 #### Bluetooth on Linux
 
@@ -281,7 +297,8 @@ ptouch-webapp/
 │   └── scan_ptouch.py  # BLE/BT diagnostic script (uv run)
 └── src/
     ├── style.css       # @import "tailwindcss" + custom CSS
-    ├── serial.js       # Web Serial connection & chunked writes
+    ├── transport.js    # Byte streams over Web Serial and WebUSB
+    ├── serial.js       # Connection state, chunked writes & status frames
     ├── batch.js        # Batch list table, Excel paste & persistence
     ├── import.js       # Import sources & column detection
     ├── ods.js          # LibreOffice (.ods) parsing
@@ -293,13 +310,17 @@ ptouch-webapp/
 
 ---
 
-## Serial Module (`src/serial.js`)
+## Connection (`src/serial.js`, `src/transport.js`)
 
-| Property          | Value                                                         |
-| ----------------- | ------------------------------------------------------------- |
-| Baud Rate         | 115200 (required by the API; ignored by USB/BT virtual ports) |
-| Chunk Size        | 512 bytes                                                     |
-| Inter-chunk delay | 10 ms                                                         |
+`transport.js` provides the byte stream over Web Serial or WebUSB.
+`serial.js` sends data in chunks and collects the status frames.
+
+| Property          | Web Serial                                 | WebUSB      |
+| ----------------- | ------------------------------------------ | ----------- |
+| Baud Rate         | 115200 (required by the API, but not used) | –           |
+| Chunk Size        | 512 bytes                                  | 16384 bytes |
+| Inter-chunk delay | 10 ms                                      | none        |
+| Timeout per chunk | 20 s                                       | 20 s        |
 
 ```js
 import { SerialManager } from "./src/serial.js";
@@ -308,7 +329,7 @@ const serial = new SerialManager();
 serial.onStatusChange = (status) => console.log(status);
 
 // Must be called inside a user-gesture handler:
-await serial.connect();
+await serial.connect("serial"); // or "usb"
 await serial.sendData(myUint8Array);
 await serial.disconnect();
 ```
@@ -319,21 +340,21 @@ await serial.disconnect();
 
 ### Tape Configuration
 
-Dot counts from the `libptouch` reference implementation (`tape_info[]`). The
-print head is always 128 dots wide; narrower tapes are **centred** automatically.
+Print areas from Brother's raster command reference. The print head is always 128 dots wide; narrower tapes are **centred** automatically.
 
 | Width | Printable Dots | Offset (dots) | Bytes / Line |
 | ----- | -------------- | ------------- | ------------ |
 | 24 mm | 128            | 0             | 16           |
-| 18 mm | 120            | 4             | 16           |
-| 12 mm | 76             | 26            | 16           |
-| 9 mm  | 52             | 38            | 16           |
+| 18 mm | 112            | 8             | 16           |
+| 12 mm | 70             | 29            | 16           |
+| 9 mm  | 50             | 39            | 16           |
 | 6 mm  | 32             | 48            | 16           |
 
 ### Print Job Pipeline (PT-E560BT / D460BT)
 
 ```text
 buildInvalidation()          100 × 0x00 + ESC @  — reset printer
+  buildNotificationsOn()     1B 69 21 00     — report progress and errors
   per label:
   buildRasterMode()          1B 69 61 01     — raster mode
   buildMediaCommand(mm, n)   1B 69 7A …      — media info (n9 = 0x02)
@@ -363,15 +384,15 @@ Bit packing (LSB-first, matches libptouch rasterline_setpixel):
 
 ## Troubleshooting
 
-| Symptom                          | Likely Cause                              | Fix                                                                   |
-| -------------------------------- | ----------------------------------------- | --------------------------------------------------------------------- |
-| `navigator.serial` is undefined  | Not HTTPS / unsupported browser           | Use localhost in dev, deploy to HTTPS; use Chrome/Edge/Opera          |
-| Port picker is empty             | No serial port permission                 | `sudo usermod -a -G dialout $USER`, then re-login                     |
-| Port picker is empty (BT, Linux) | rfcomm not bound                          | `sudo rfcomm bind 0 <MAC>` first                                      |
-| Port picker is empty (BT)        | Printer not paired via OS                 | Pair through OS Bluetooth settings before opening the app             |
-| Port claimed by ModemManager     | ModemManager auto-connects serial devices | `sudo systemctl stop ModemManager`                                    |
-| Print garbled / no output        | Wrong tape width selected                 | Match the tape actually loaded in the printer                         |
-| Write errors during print        | Buffer overflow                           | Reduce `CHUNK_SIZE` or increase `INTER_CHUNK_DELAY_MS` in `serial.js` |
+| Symptom                          | Likely Cause                              | Fix                                                             |
+| -------------------------------- | ----------------------------------------- | --------------------------------------------------------------- |
+| `navigator.serial` is undefined  | Not HTTPS / unsupported browser           | Use localhost in dev, deploy to HTTPS; use Chrome/Edge/Opera    |
+| Port picker is empty             | No serial port permission                 | `sudo usermod -a -G dialout $USER`, then re-login               |
+| Port picker is empty (BT, Linux) | rfcomm not bound                          | `sudo rfcomm bind 0 <MAC>` first                                |
+| Port picker is empty (BT)        | Printer not paired via OS                 | Pair through OS Bluetooth settings before opening the app       |
+| Port claimed by ModemManager     | ModemManager auto-connects serial devices | `sudo systemctl stop ModemManager`                              |
+| Print garbled / no output        | Wrong tape width selected                 | Match the tape actually loaded in the printer                   |
+| Write errors during print        | Buffer overflow                           | Reduce `chunkSize` or increase `chunkDelayMs` in `transport.js` |
 
 ---
 

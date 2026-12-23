@@ -1,102 +1,100 @@
 /**
- * serial.js — Web Serial connection manager for Brother PT-E560BTVP
+ * serial.js — Connection manager for Brother P-touch printers
  *
- * Handles port selection, opening, chunked writes, and clean teardown.
- * Works with both directly connected USB printers and Bluetooth Classic (SPP)
- * virtual COM ports that have been paired through the operating system.
- *
- * The Brother PT-E560BT uses Classic Bluetooth (SPP), not BLE, making
- * Web Bluetooth incompatible. Web Serial works with both transport types
- * because the OS exposes them as standard virtual serial ports.
+ * Sends print data in chunks, collects the status frames of the printer and
+ * notices when the connection breaks or the printer stops accepting data. The
+ * byte streams themselves (Web Serial, WebUSB) are in transport.js.
  */
 
-/** Maximum bytes per single write call to avoid receiver buffer overflow */
-const CHUNK_SIZE = 512;
+import { openSerial, openUsb } from "./transport.js";
 
-/** Delay (ms) between consecutive chunks */
-const INTER_CHUNK_DELAY_MS = 10;
+/**
+ * How long the printer may refuse a single chunk. It takes in data only as
+ * fast as it prints, so the limit applies per chunk, not per job.
+ */
+const WRITE_TIMEOUT_MS = 20_000;
 
-/** The selected port could not be opened, e.g. because the printer is off. */
-export class PortOpenError extends Error {}
+/** The connection broke while it was in use. */
+export class ConnectionLostError extends Error {
+  constructor() {
+    super("The connection to the printer was lost.");
+  }
+}
+
+/** The printer does not accept data any more. */
+export class WriteTimeoutError extends Error {
+  constructor() {
+    super("The printer does not accept data.");
+  }
+}
+
+/** Resolves with `promise`, or rejects with `error` after `ms`. */
+function withTimeout(promise, ms, error) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(error), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 
 export class SerialManager {
-  #port = null;
-  #writer = null;
+  /** @type {import("./transport.js").Transport|null} */
+  #transport = null;
   #log = null;
+  /** Received bytes that were not read yet */
+  #received = [];
+  /** Wakes up readFrame() when there is new data or the connection ended */
+  #wake = () => {};
 
   /** @type {((status: 'connected'|'disconnected') => void)|null} */
   onStatusChange = null;
 
-  /** Returns true when the port is open and the writer is ready. */
   isConnected() {
-    return this.#port !== null && this.#writer !== null;
+    return this.#transport !== null;
   }
 
-  /**
-   * Human-readable port description derived from USB metadata.
-   * Returns a VID:PID string for USB devices, or 'Serial Port' for
-   * Bluetooth COM ports (which carry no USB identifiers).
-   *
-   * @returns {string|null}
-   */
+  /** @returns {string|null} */
   get deviceName() {
-    if (!this.#port) return null;
-    const { usbVendorId, usbProductId } = this.#port.getInfo();
-    if (usbVendorId != null) {
-      const vid = usbVendorId.toString(16).toUpperCase().padStart(4, "0");
-      const pid = usbProductId.toString(16).toUpperCase().padStart(4, "0");
-      return `USB ${vid}:${pid}`;
-    }
-    return "Serial Port";
+    return this.#transport?.name ?? null;
   }
 
   /** USB product ID, or null for Bluetooth and other serial ports. */
   get usbProductId() {
-    return this.#port?.getInfo().usbProductId ?? null;
+    return this.#transport?.usbProductId ?? null;
   }
 
   /**
-   * Prompt the user to select a serial port, then open it.
+   * Let the user pick a printer, then connect to it.
    *
-   * Shows ALL available ports (USB and virtual COM / rfcomm) so the user
-   * can pick whichever transport they are using.
+   * MUST be called from a user-activation context (click handler etc.).
    *
-   * MUST be called from a user-activation context (click handler etc.)
-   * because Web Serial requires a transient user gesture.
-   *
+   * @param {"serial"|"usb"} kind - "serial" includes Bluetooth
    * @returns {Promise<string>} Resolves with a port description on success.
-   * @throws If Web Serial is unavailable or the user cancels the picker.
+   * @throws If the API is unavailable or the user cancels the picker.
    */
-  async connect() {
-    if (!navigator.serial) {
-      throw new Error(
-        "Web Serial API is not supported in this browser. " +
-          "Use Chrome 89+, Edge 89+, or Opera 75+ over HTTPS or localhost.",
-      );
+  async connect(kind = "serial") {
+    this.#received = [];
+    let ended = false;
+    let transport = null;
+
+    transport = await (kind === "usb" ? openUsb : openSerial)({
+      onData: (data) => {
+        for (const byte of data) this.#received.push(byte);
+        this.#wake();
+      },
+      onEnd: () => {
+        ended = true;
+        if (transport) this.#drop(transport);
+      },
+    });
+    if (ended) {
+      await transport.close();
+      throw new ConnectionLostError();
     }
 
-    // No filters — show all ports so the user can pick USB or BT COM port.
-    this.#port = await navigator.serial.requestPort();
-
-    // Log port metadata before attempting to open.
-    const info = this.#port.getInfo();
-    const portDesc =
-      info.usbVendorId != null
-        ? `USB ${info.usbVendorId.toString(16).toUpperCase().padStart(4, "0")}:${info.usbProductId.toString(16).toUpperCase().padStart(4, "0")}`
-        : "Serial/BT port (no USB metadata)";
-    this.#log?.("info", `Port selected: ${portDesc}`);
-    this.#log?.("info", "Opening port at 115200 baud…");
-
-    try {
-      await this.#port.open({ baudRate: 115200 });
-    } catch (err) {
-      this.#port = null;
-      throw new PortOpenError(err.message, { cause: err });
-    }
-
-    this.#writer = this.#port.writable.getWriter();
+    this.#transport = transport;
     this.#notifyStatus("connected");
-    return portDesc;
+    return transport.name;
   }
 
   /**
@@ -109,58 +107,71 @@ export class SerialManager {
     this.#log = fn;
   }
 
-  /**
-   * Release the writer lock and close the serial port.
-   */
   async disconnect() {
-    if (this.#writer) {
-      this.#writer.releaseLock();
-      this.#writer = null;
-    }
-    if (this.#port) {
-      try {
-        await this.#port.close();
-      } catch {
-        // Ignore errors from already-closed ports.
-      }
-      this.#port = null;
-    }
-    this.#notifyStatus("disconnected");
+    if (this.#transport) await this.#drop(this.#transport);
   }
 
   /**
-   * Write a binary buffer to the serial port in CHUNK_SIZE-byte packets.
-   * Automatically splits data and inserts inter-chunk delays.
+   * Send a buffer to the printer in chunks.
    *
-   * @param {Uint8Array|ArrayBuffer} buffer - Raw bytes to send.
+   * @param {Uint8Array} data
+   * @throws {ConnectionLostError|WriteTimeoutError}
    */
-  async sendData(buffer) {
-    if (!this.isConnected()) {
-      throw new Error("Printer is not connected.");
-    }
+  async sendData(data) {
+    const transport = this.#transport;
+    if (!transport) throw new ConnectionLostError();
 
-    const data = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
-    let offset = 0;
-
-    try {
-      while (offset < data.length) {
-        const chunk = data.slice(offset, offset + CHUNK_SIZE);
-        await this.#writer.write(chunk);
-        offset += CHUNK_SIZE;
-        if (offset < data.length) {
-          await new Promise((resolve) =>
-            setTimeout(resolve, INTER_CHUNK_DELAY_MS),
-          );
-        }
+    const { chunkSize, chunkDelayMs } = transport;
+    for (let offset = 0; offset < data.length; offset += chunkSize) {
+      if (offset > 0 && chunkDelayMs) {
+        await new Promise((resolve) => setTimeout(resolve, chunkDelayMs));
       }
-    } catch (err) {
-      // Port closed unexpectedly — clean up state so isConnected() returns false.
-      this.#writer.releaseLock();
-      this.#writer = null;
-      this.#port = null;
-      this.#notifyStatus("disconnected");
-      throw err;
+      try {
+        await withTimeout(
+          transport.write(data.slice(offset, offset + chunkSize)),
+          WRITE_TIMEOUT_MS,
+          new WriteTimeoutError(),
+        );
+      } catch (err) {
+        if (err instanceof WriteTimeoutError) throw err;
+        this.#log?.("error", "Write failed:", err.message);
+        await this.#drop(transport);
+        throw new ConnectionLostError();
+      }
     }
+  }
+
+  /**
+   * After a WriteTimeoutError: drop what the printer did not take and reset
+   * it, so that it does not wait for the rest of the job. Disconnects if that
+   * is not possible.
+   *
+   * @param {Uint8Array} resetCommand
+   */
+  async recover(resetCommand) {
+    const transport = this.#transport;
+    if (!transport) return;
+    try {
+      const writable = await withTimeout(
+        transport.abortWrite(),
+        3000,
+        new WriteTimeoutError(),
+      );
+      if (!writable) throw new WriteTimeoutError();
+      await withTimeout(
+        transport.write(resetCommand),
+        3000,
+        new WriteTimeoutError(),
+      );
+      this.#log?.("info", "Printer was reset.");
+    } catch {
+      await this.#drop(transport);
+    }
+  }
+
+  /** Forget everything received so far. */
+  discardInput() {
+    this.#received = [];
   }
 
   /**
@@ -169,45 +180,60 @@ export class SerialManager {
    *
    * @param {number[]} header - bytes every frame starts with
    * @param {number} size - frame length including the header
-   * @param {(frame: Uint8Array) => boolean} accept
-   * @param {number} [timeoutMs=3000]
-   * @returns {Promise<Uint8Array>}
+   * @param {(frame: Uint8Array) => boolean} [accept]
+   * @param {number} [timeoutMs=3000] - 0 returns only what is already there
+   * @returns {Promise<Uint8Array|null>} null if there was no frame in time
+   * @throws {ConnectionLostError}
    */
-  async readFrame(header, size, accept, timeoutMs = 3000) {
-    if (!this.#port?.readable) {
-      throw new Error("Port not readable — is the printer connected?");
-    }
+  async readFrame(header, size, accept = () => true, timeoutMs = 3000) {
+    const transport = this.#transport;
+    const end = Date.now() + timeoutMs;
 
-    const reader = this.#port.readable.getReader();
-    const timer = setTimeout(() => reader.cancel().catch(() => {}), timeoutMs);
-    let pending = [];
-
-    try {
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) {
-          throw new Error(`No response from printer within ${timeoutMs} ms`);
-        }
-        pending.push(...value);
-
-        for (;;) {
-          const start = pending.findIndex((_, i) =>
-            header.every((byte, k) => pending[i + k] === byte),
-          );
-          // No header yet: keep the tail, which may be the start of one.
-          pending = pending.slice(start === -1 ? -(header.length - 1) : start);
-          if (start === -1 || pending.length < size) break;
-          const frame = Uint8Array.from(pending.splice(0, size));
-          if (accept(frame)) return frame;
-        }
+    for (;;) {
+      for (let frame; (frame = this.#takeFrame(header, size)); ) {
+        if (accept(frame)) return frame;
       }
-    } finally {
-      clearTimeout(timer);
-      reader.releaseLock();
+      if (!transport || this.#transport !== transport) {
+        throw new ConnectionLostError();
+      }
+      const remaining = end - Date.now();
+      if (remaining <= 0) return null;
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, remaining);
+        this.#wake = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+      });
     }
   }
 
   // ─── Private helpers ──────────────────────────────────────────
+
+  /** Remove the next complete frame from the received bytes. */
+  #takeFrame(header, size) {
+    const start = this.#received.findIndex((_, i) =>
+      header.every((byte, k) => this.#received[i + k] === byte),
+    );
+    if (start === -1) {
+      // Keep the tail, which may be the start of a header.
+      this.#received = this.#received.slice(-(header.length - 1));
+      return null;
+    }
+    this.#received.splice(0, start);
+    if (this.#received.length < size) return null;
+    return Uint8Array.from(this.#received.splice(0, size));
+  }
+
+  /** Close a transport and report the disconnect, once. */
+  async #drop(transport) {
+    if (this.#transport !== transport) return;
+    this.#transport = null;
+    this.#wake();
+    // A hanging device may never confirm that it is closed.
+    await withTimeout(transport.close(), 3000, null).catch(() => {});
+    this.#notifyStatus("disconnected");
+  }
 
   #notifyStatus(status) {
     this.onStatusChange?.(status);
