@@ -39,11 +39,11 @@ No backend required — everything runs entirely in the browser.
 
 Web Serial is a **privileged API** with strict requirements:
 
-| Requirement                | Notes                                                                    |
-| -------------------------- | ------------------------------------------------------------------------ |
-| **HTTPS or `localhost`**   | Plain HTTP origins will have `navigator.serial` undefined                |
-| **Chromium-based browser** | Chrome 89+, Edge 89+, or Opera 75+ on Windows, macOS, Linux, or ChromeOS |
-| **User Activation**        | `serial.requestPort()` must be called from a user gesture (click)        |
+| Requirement                            | Notes                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------ |
+| **HTTPS, `localhost` or a local file** | Plain HTTP origins will have `navigator.serial` undefined                |
+| **Chromium-based browser**             | Chrome 89+, Edge 89+, or Opera 75+ on Windows, macOS, Linux, or ChromeOS |
+| **User Activation**                    | `serial.requestPort()` must be called from a user gesture (click)        |
 
 > **Firefox and Safari do not support Web Serial.** Use Chrome, Edge, or Opera.
 
@@ -232,24 +232,20 @@ For deployment, host the `dist/` folder on any HTTPS-capable static host
 
 ---
 
-## Deployment — Docker
+## Single HTML File
 
-No Node.js required on the host:
+The whole app also comes as one HTML file that needs no server and no
+installation. Download
+[`ptouch-webapp.html`](https://github.com/the78mole/ptouch-webapp/releases/latest/download/ptouch-webapp.html)
+from the latest release and open it in Chrome, Edge or Opera, for example with
+a double click. To build it yourself:
 
 ```bash
-docker compose up -d --build
+npm run build:single  # outputs dist-single/ptouch-webapp.html
 ```
 
-| Browser runs on       | Open                                                   |
-| --------------------- | ------------------------------------------------------ |
-| The Docker host       | `http://localhost:8080`                                |
-| Another device on LAN | `https://<host>:8443` (accept the certificate warning) |
-
-The container only serves the web page. The printer is connected to the computer
-running the **browser**, so no USB or Bluetooth passthrough is needed.
-
-To put the app behind your own reverse proxy with a trusted certificate, attach
-the proxy to the same Docker network and forward to port 80 of the container.
+Printing over Bluetooth and USB and importing files work offline. Only the
+Google Sheets import needs an internet connection.
 
 ---
 

@@ -6,7 +6,8 @@
 # This workflow:
 #   1. Computes a semantic version with paulhatch/semantic-version
 #   2. Builds the Vite SPA (version baked in via VITE_APP_VERSION)
-#   3. Creates a GitHub Release with commit messages (push to main only)
+#   3. Creates a GitHub Release with commit messages and the app as a single
+#      HTML file (push to main only)
 #   4. Deploys the dist/ folder to GitHub Pages
 #
 # Triggers:
@@ -89,6 +90,19 @@ jobs:
         with:
           path: dist
 
+      - name: Build as a single HTML file
+        run: npm run build:single
+        env:
+          VITE_APP_VERSION: ${{ steps.semver.outputs.version_tag }}
+          VITE_APP_BUILD_DATE: ${{ steps.date.outputs.date }}
+
+      - name: Upload single HTML file
+        uses: actions/upload-artifact@v4
+        with:
+          name: single-html
+          path: dist-single/ptouch-webapp.html
+          if-no-files-found: error
+
   release:
     name: Release
     needs: build
@@ -118,6 +132,11 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Download single HTML file
+        uses: actions/download-artifact@v4
+        with:
+          name: single-html
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -125,6 +144,8 @@ jobs:
           name: Release ${{ needs.build.outputs.version_tag }}
           body: ${{ steps.changelog.outputs.notes }}
           make_latest: true
+          files: ptouch-webapp.html
+          fail_on_unmatched_files: true
 
   deploy:
     name: Deploy
