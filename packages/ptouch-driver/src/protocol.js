@@ -32,10 +32,16 @@
  */
 
 /** Native print resolution in dots-per-inch */
-export const PRINT_DPI = 180;
+const PRINT_DPI = 180;
 
 /** Blank margin before and after each label: 2 mm, the documented minimum */
-export const MARGIN_DOTS = 14;
+const MARGIN_DOTS = 14;
+
+/** Length in mm, rounded */
+export const dotsToMm = (dots) => Math.round((dots * 25.4) / PRINT_DPI);
+
+/** Length of a label on the tape, including the margins the printer adds */
+export const tapeLength = (widthDots) => widthDots + 2 * MARGIN_DOTS;
 
 /**
  * Shortest label the printer accepts, see [1]. With fewer raster lines a
@@ -303,19 +309,6 @@ export function* buildSeries(labels, settings) {
       yield concatBytes(parts);
     }
   }
-}
-
-/**
- * Build a complete binary print-job buffer ready to send to the printer.
- *
- * @param {HTMLCanvasElement} canvas  - rendered label canvas
- * @param {object}  settings          - see buildSeries(), plus:
- * @param {number}  settings.copies   - number of copies to print
- * @returns {Uint8Array}
- */
-export function buildPrintJob(canvas, settings) {
-  const { copies = 1 } = settings;
-  return concatBytes([...buildSeries([{ canvas, copies }], settings)]);
 }
 
 // ─── Status / diagnostics ────────────────────────────────────────────────────

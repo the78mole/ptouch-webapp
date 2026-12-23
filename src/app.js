@@ -1,19 +1,22 @@
 /**
  * app.js — Label Designer UI Controller
  *
- * Wires DOM events to the Bluetooth and Protocol modules.
+ * Wires DOM events to the printer driver (packages/ptouch-driver).
  * Manages the live-preview canvas and print orchestration.
  */
 
 import "./style.css";
 import QRCode from "qrcode";
 import {
-  SerialManager,
+  PTouchPrinter,
+  PrinterError,
   ConnectionLostError,
   WriteTimeoutError,
-} from "./serial.js";
-import { PortOpenError } from "./transport.js";
-import { findModel } from "./printers.js";
+  PortOpenError,
+  TAPE_CONFIG,
+  dotsToMm,
+  tapeLength,
+} from "ptouch-driver";
 import { BatchGrid, clampCopies } from "./batch.js";
 import { ImportError, readGoogleSheets, readSheets } from "./import.js";
 import { openImportDialog } from "./importDialog.js";
@@ -25,23 +28,6 @@ import {
   tOr,
   applyTranslations,
 } from "./i18n.js";
-import {
-  buildPrintJob,
-  buildSeries,
-  buildStatusRequest,
-  parseStatusResponse,
-  isStatusReply,
-  STATUS_HEADER,
-  STATUS_SIZE,
-  jobEvent,
-  blockingErrors,
-  buildInvalidation,
-  buildCutJob,
-  TAPE_CONFIG,
-  PRINT_DPI,
-  MARGIN_DOTS,
-} from "./protocol.js";
-
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 /** Extra horizontal dot padding added to each side of the measured text width */
@@ -57,9 +43,9 @@ for (const el of document.querySelectorAll(".app-version")) {
   el.textContent = `${__APP_VERSION__} · ${__APP_BUILD_DATE__}`;
 }
 
-// ─── Serial manager ─────────────────────────────────────────────────────────
+// ─── Printer ─────────────────────────────────────────────────────────────────
 
-const serial = new SerialManager();
+const printer = new PTouchPrinter();
 
 // ─── DOM refs ────────────────────────────────────────────────────────────────
 
@@ -243,31 +229,26 @@ logClearBtn.addEventListener("click", () => {
   logOutput.textContent = "";
 });
 
-// Wire the logger into the serial manager now that log() is defined.
-serial.setLogger(log);
+// Wire the logger into the driver now that log() is defined.
+printer.setLogger(log);
 
 // ─── Serial status ───────────────────────────────────────────────────────────
 
 /** Track current connection state so localechange can re-apply translated text. */
 let _connectionStatus = "disconnected";
 
-const unknownPrinter = () => ({ model: null, status: null, checked: false });
-
-/**
- * The connected printer. `checked` is set once it was asked for its status,
- * whether or not it answered.
- */
-let printer = unknownPrinter();
+/** Set once the printer was asked for its status, whether or not it answered. */
+let printerChecked = false;
 
 /** True while waiting for the printer's status. */
 let querying = false;
 
-serial.onStatusChange = (status) => {
+printer.onStatusChange = (status) => {
   _connectionStatus = status;
   switch (status) {
     case "connected":
       statusDot.className = "status-dot bg-green-500";
-      log("ok", "Connected:", serial.deviceName ?? "Serial Port");
+      log("ok", "Connected:", printer.deviceName ?? "Serial Port");
       connectBtn.textContent = t("header.disconnect");
       connectBtn.classList.replace("bg-blue-600", "bg-red-600");
       connectBtn.classList.replace("hover:bg-blue-700", "hover:bg-red-700");
@@ -286,7 +267,7 @@ serial.onStatusChange = (status) => {
       connectBtn.classList.replace("bg-red-600", "bg-blue-600");
       connectBtn.classList.replace("hover:bg-red-700", "hover:bg-blue-700");
       log("warn", "Disconnected");
-      printer = unknownPrinter();
+      printerChecked = false;
       break;
   }
   connectUsbBtn.classList.toggle(
@@ -296,10 +277,11 @@ serial.onStatusChange = (status) => {
   updateActionButtons();
   updatePrinterUi();
 };
+printer.onUpdate = () => updatePrinterUi();
 
 // Re-apply dynamic text when the user switches locale.
 document.addEventListener("localechange", () => {
-  serial.onStatusChange?.(_connectionStatus);
+  printer.onStatusChange?.(_connectionStatus);
   batchGrid.render();
   updateBatchUi();
   if (printing) printBtn.textContent = t("print.printing");
@@ -308,9 +290,9 @@ document.addEventListener("localechange", () => {
 // ─── Connect / disconnect ────────────────────────────────────────────────────
 
 connectBtn.addEventListener("click", async () => {
-  if (serial.isConnected()) {
+  if (printer.isConnected()) {
     log("info", "Disconnecting…");
-    await serial.disconnect();
+    await printer.disconnect();
     return;
   }
   await connect("serial");
@@ -325,15 +307,14 @@ async function connect(kind) {
   connectBtn.textContent = t("header.connecting");
   log("info", kind === "usb" ? "Requesting USB device…" : "Requesting port…");
   try {
-    const name = await serial.connect(kind);
+    const name = await printer.connect(kind);
     log("ok", "Port opened:", name);
-    printer.model = findModel(null, serial.usbProductId);
     await queryPrinter().catch((err) => {
       // Not fatal: printing works without the status.
-      log("warn", "Printer did not report its status:", err.message);
+      log("warn", "Printer did not report its status:", jobErrorText(err));
     });
   } catch (err) {
-    serial.onStatusChange?.("disconnected");
+    printer.onStatusChange?.("disconnected");
     if (err.name === "NotFoundError") {
       log("info", "No port selected.");
       return;
@@ -543,11 +524,6 @@ async function drawLabelLenient(spec) {
     return drawLabel({ ...spec, qr: "" });
   }
 }
-
-const dotsToMm = (dots) => Math.round((dots * 25.4) / PRINT_DPI);
-
-/** Label length on the tape, including the margins added by the printer. */
-const tapeLength = (widthDots) => widthDots + 2 * MARGIN_DOTS;
 
 let renderSeq = 0;
 
@@ -934,124 +910,16 @@ function updateActionButtons() {
 function jobErrorText(err) {
   if (err instanceof ConnectionLostError) return t("toast.connection_lost");
   if (err instanceof WriteTimeoutError) return t("toast.write_timeout");
-  return err.message;
-}
-
-/**
- * Ask the printer whether it is ready and has the right tape loaded. A printer
- * that has never answered since connecting is given the benefit of the doubt.
- *
- * @param {number|null} tapeMm - required tape width, null for any
- * @throws if the job must not be sent
- */
-async function checkPrinter(tapeMm) {
-  if (printer.model?.support === "incompatible") {
-    throw new Error(t("printer.incompatible", { model: printer.model.name }));
-  }
-
-  let status;
-  try {
-    status = await fetchStatus();
-  } catch (err) {
-    if (err instanceof ConnectionLostError || err instanceof WriteTimeoutError)
-      throw err;
-    if (printer.status) throw err; // it did answer before
-    log("warn", "Tape was not checked:", err.message);
-    return;
-  }
-  printer.status = status;
-  updatePrinterUi();
-
-  const errors = blockingErrors(status);
-  if (errors.length) throw new Error(errorText(errors));
-  if (!status.tapeWidthMm) throw new Error(errorText(["no_media"]));
-  if (tapeMm !== null && status.tapeWidthMm !== tapeMm) {
-    throw new Error(
-      t("toast.wrong_tape", { loaded: status.tapeWidthMm, selected: tapeMm }),
-    );
-  }
-}
-
-/** Follows the notifications of the printer during a job. */
-class JobMonitor {
-  #sent = 0;
-  #printed = 0;
-  #started = false;
-  #idleSince = 0;
-  #lengthMm = 0;
-
-  /** Send one label; reports errors of the labels before it. */
-  async send(buffer, lengthMm) {
-    try {
-      await serial.sendData(buffer);
-    } catch (err) {
-      if (err instanceof WriteTimeoutError) {
-        // The printer may have said why it stopped, e.g. an open cover.
-        try {
-          await this.#readEvents();
-        } finally {
-          await serial.recover(buildInvalidation());
-        }
-      }
-      throw err;
-    }
-    this.#sent++;
-    this.#lengthMm += lengthMm;
-    await this.#readEvents();
-  }
-
-  /**
-   * Wait until everything sent is printed.
-   *
-   * @param {() => boolean} [cancelled]
-   * @returns {Promise<boolean>} false if the printer did not confirm it
-   */
-  async finish(cancelled = () => false) {
-    // Slower than any supported printer, plus time for feeding and cutting.
-    const end = Date.now() + 4000 + this.#sent * 2000 + this.#lengthMm * 40;
-    while (Date.now() < end && !cancelled()) {
-      if (this.#printed >= this.#sent) return true;
-      const received = await this.#readEvent(500);
-      // Fallback for printers that report phases but not single labels. They
-      // may be idle for a moment between two labels, too.
-      if (
-        !received &&
-        !this.#printed &&
-        this.#idleSince &&
-        Date.now() - this.#idleSince > 2000
-      )
-        return true;
-    }
-    return this.#printed >= this.#sent;
-  }
-
-  async #readEvents() {
-    while (await this.#readEvent(0));
-  }
-
-  /** @returns {Promise<boolean>} false if nothing arrived in time */
-  async #readEvent(timeoutMs) {
-    const frame = await serial.readFrame(
-      STATUS_HEADER,
-      STATUS_SIZE,
-      undefined,
-      timeoutMs,
-    );
-    if (!frame) return false;
-
-    const event = jobEvent(frame);
-    log("info", `Printer event: ${event ?? `type ${frame[18]}`}`);
-    if (event === "error") {
-      const { errors } = parseStatusResponse(frame);
-      throw new Error(errorText(errors.length ? errors : ["system"]));
-    }
-    if (event === "printed") this.#printed++;
-    if (event === "printing") {
-      this.#started = true;
-      this.#idleSince = 0;
-    }
-    if (event === "idle" && this.#started) this.#idleSince = Date.now();
-    return true;
+  if (!(err instanceof PrinterError)) return err.message;
+  switch (err.code) {
+    case "incompatible":
+      return t("printer.incompatible", err.details);
+    case "wrong_tape":
+      return t("toast.wrong_tape", err.details);
+    case "printer_errors":
+      return errorText(err.details.errors);
+    default:
+      return t("toast.no_response");
   }
 }
 
@@ -1081,38 +949,16 @@ function jobSettings() {
 }
 
 async function printSingle() {
-  const settings = {
-    ...jobSettings(),
-    copies: clampCopies(copiesInput.value),
-  };
   const label = await drawLabelLenient(currentSpec());
-  const buffer = buildPrintJob(label, settings);
-  log(
-    "info",
-    `Sending print job: ${buffer.length} bytes, ${settings.copies} cop${settings.copies === 1 ? "y" : "ies"}, tape ${settings.tapeMm}mm`,
+  const { confirmed } = await printer.print(
+    [{ canvas: label, copies: clampCopies(copiesInput.value) }],
+    jobSettings(),
   );
-
-  // Hex dump: first 64 bytes help verify the command sequence
-  const hexDump = Array.from(buffer.slice(0, 64))
-    .map((b) => b.toString(16).toUpperCase().padStart(2, "0"))
-    .reduce((acc, h, i) => acc + h + (i % 16 === 15 ? "\n" : " "), "");
-  log("info", `Job header (first 64 bytes):\n${hexDump.trimEnd()}`);
-
-  await checkPrinter(settings.tapeMm);
-  const job = new JobMonitor();
-  for (const part of buildSeries(
-    [{ canvas: label, copies: settings.copies }],
-    settings,
-  )) {
-    await job.send(part, dotsToMm(tapeLength(label.width)));
-  }
-  log("ok", "Print job sent.");
-  showJobResult(await job.finish(), t("toast.printed"));
+  showJobResult(confirmed, t("toast.printed"));
 }
 
 async function printBatch() {
   const settings = jobSettings();
-  const total = batchCount();
 
   // Render everything up front: a bad row must not leave a half-printed batch.
   const specs = batchGrid.labels.map((row) => ({
@@ -1128,40 +974,18 @@ async function printBatch() {
     }
   }
 
-  await checkPrinter(settings.tapeMm);
-  const job = new JobMonitor();
-  log("info", `Sending batch: ${total} labels, tape ${settings.tapeMm}mm`);
-  const lengths = labels.flatMap(({ canvas, copies }) =>
-    Array(copies).fill(dotsToMm(tapeLength(canvas.width))),
-  );
-  let sent = 0;
-  for (const buffer of buildSeries(labels, settings)) {
-    if (stopRequested) break;
-    printBtn.textContent = t("print.progress", { current: sent + 1, total });
-    await job.send(buffer, lengths[sent]);
-    sent++;
-    log("info", `Label ${sent}/${total} sent (${buffer.length} bytes)`);
-  }
-
-  if (sent < total) {
-    // The last label sent expects a successor, so cut the strip off explicitly.
-    // Not before it is printed: the cut job starts with a reset.
-    if (sent > 0) {
-      const finished = await job.finish();
-      if (!finished) log("warn", "Labels not confirmed, strip was not cut.");
-      else if (!settings.chain) await sendCut(settings.tapeMm);
-    }
-    log("warn", `Batch stopped after ${sent}/${total} labels.`);
-    showToast(t("toast.batch_stopped", { sent, total }));
-    return;
-  }
-  log("ok", "Batch sent.");
-  printBtn.textContent = t("print.printing");
-  // Everything is sent, so Stop only ends the waiting.
-  showJobResult(
-    await job.finish(() => stopRequested),
-    t("toast.batch_printed", { count: total }),
-  );
+  const { sent, total, confirmed } = await printer.print(labels, {
+    ...settings,
+    shouldStop: () => stopRequested,
+    onProgress: (sent, total) => {
+      printBtn.textContent =
+        sent < total
+          ? t("print.progress", { current: sent + 1, total })
+          : t("print.printing");
+    },
+  });
+  if (sent < total) showToast(t("toast.batch_stopped", { sent, total }));
+  else showJobResult(confirmed, t("toast.batch_printed", { count: total }));
 }
 
 /** Tell the user how a completely sent job went. */
@@ -1176,7 +1000,7 @@ function showJobResult(confirmed, message) {
 }
 
 printBtn.addEventListener("click", async () => {
-  if (!serial.isConnected()) {
+  if (!printer.isConnected()) {
     showToast(t("toast.not_connected"), "error");
     return;
   }
@@ -1194,7 +1018,7 @@ printBtn.addEventListener("click", async () => {
     await (batch ? printBatch() : printSingle());
   } catch (err) {
     console.error("Print failed:", err);
-    log("error", "Print failed:", err.message);
+    log("error", "Print failed:", jobErrorText(err));
     showToast(t("toast.print_error", { msg: jobErrorText(err) }), "error");
   } finally {
     printing = false;
@@ -1215,8 +1039,8 @@ stopBtn.addEventListener("click", () => {
 /** Show what is known about the connected printer. */
 function updatePrinterUi() {
   const connected = _connectionStatus === "connected";
-  const { model, status, checked } = printer;
-  const name = model?.name ?? serial.deviceName ?? t("status.connected");
+  const { model, status } = printer;
+  const name = model?.name ?? printer.deviceName ?? t("status.connected");
   if (connected) statusText.textContent = name;
 
   printerEmptyEl.classList.toggle("hidden", connected);
@@ -1229,7 +1053,7 @@ function updatePrinterUi() {
 
   halfCutInput.disabled = model?.halfCut === false;
 
-  const notes = connected && checked ? printerNotes() : [];
+  const notes = connected && printerChecked ? printerNotes() : [];
   printerNotesEl.replaceChildren(
     ...notes.map((note) => {
       const li = document.createElement("li");
@@ -1286,34 +1110,12 @@ function printerNotes() {
   return notes;
 }
 
-/** Request and decode the status of the printer. */
-async function fetchStatus() {
-  log("info", "Sending status request (ESC i S)…");
-  serial.discardInput();
-  await serial.sendData(buildStatusRequest());
-  const response = await serial.readFrame(
-    STATUS_HEADER,
-    STATUS_SIZE,
-    isStatusReply,
-  );
-  if (!response) throw new Error(t("toast.no_response"));
-
-  const hex = Array.from(response)
-    .map((b) => b.toString(16).toUpperCase().padStart(2, "0"))
-    .reduce((acc, h, i) => acc + h + (i % 16 === 15 ? "\n" : " "), "")
-    .trimEnd();
-  log("info", `Status response (32 bytes):\n${hex}`);
-  return parseStatusResponse(response);
-}
-
 /** Read model, battery, tape and errors from the printer. */
 async function queryPrinter() {
   querying = true;
   updateActionButtons();
   try {
-    const status = await fetchStatus();
-    printer.status = status;
-    printer.model = findModel(status.modelCode, serial.usbProductId);
+    const status = await printer.query();
     log("ok", `Printer: ${printer.model?.name ?? "unknown model"}`);
     log("ok", `Tape info: ${tapeText(status)}`);
     if (status.errors.length) {
@@ -1332,7 +1134,7 @@ async function queryPrinter() {
     }
   } finally {
     querying = false;
-    printer.checked = true;
+    printerChecked = true;
     updateActionButtons();
     updatePrinterUi();
     scheduleRender();
@@ -1340,7 +1142,7 @@ async function queryPrinter() {
 }
 
 queryBtn.addEventListener("click", async () => {
-  if (!serial.isConnected()) {
+  if (!printer.isConnected()) {
     showToast(t("toast.not_connected"), "error");
     return;
   }
@@ -1349,22 +1151,15 @@ queryBtn.addEventListener("click", async () => {
     if (!printer.status.errors.length)
       showToast(tapeText(printer.status), "success");
   } catch (err) {
-    log("error", "Query failed:", err.message);
+    log("error", "Query failed:", jobErrorText(err));
     showToast(t("toast.query_error", { msg: jobErrorText(err) }), "error");
   }
 });
 
 // ─── Cut (feed + full cut without printing) ───────────────────────────────────
 
-/** @returns {Promise<boolean>} whether the printer confirmed it */
-async function sendCut(tapeMm) {
-  const job = new JobMonitor();
-  await job.send(buildCutJob(tapeMm), 0);
-  return job.finish();
-}
-
 cutBtn.addEventListener("click", async () => {
-  if (!serial.isConnected()) {
+  if (!printer.isConnected()) {
     showToast(t("toast.not_connected"), "error");
     return;
   }
@@ -1373,12 +1168,9 @@ cutBtn.addEventListener("click", async () => {
   updateActionButtons();
   connectBtn.disabled = true;
   try {
-    await checkPrinter(null);
-    const tapeMm = printer.status?.tapeWidthMm || selectedTapeMm();
-    log("info", `Sending cut command (${tapeMm} mm tape)…`);
-    showJobResult(await sendCut(tapeMm), t("toast.cut_sent"));
+    showJobResult(await printer.cut(selectedTapeMm()), t("toast.cut_sent"));
   } catch (err) {
-    log("error", "Cut failed:", err.message);
+    log("error", "Cut failed:", jobErrorText(err));
     showToast(t("toast.cut_error", { msg: jobErrorText(err) }), "error");
   } finally {
     printing = false;
@@ -1436,5 +1228,5 @@ function showToast(message, type = "info") {
 // ─── Initialise ──────────────────────────────────────────────────────────────
 
 applyTranslations();
-serial.onStatusChange?.(_connectionStatus); // apply translated initial status
+printer.onStatusChange?.(_connectionStatus); // apply translated initial status
 scheduleRender();

@@ -170,7 +170,7 @@ and errors, selects the loaded tape width and adapts to what the model can do.
 | PT-P710BT                      | no       | yes           | slightly different commands, untested |
 | PT-P900, P900W, P950NW, P910BT | yes      | yes           | not supported (360 dpi print head)    |
 
-The data lives in [`src/printers.js`](src/printers.js).
+The data lives in [`packages/ptouch-driver/src/printers.js`](packages/ptouch-driver/src/printers.js).
 
 ---
 
@@ -286,109 +286,51 @@ in-progress run (`concurrency: group: pages, cancel-in-progress: true`).
 
 ```text
 ptouch-webapp/
-├── index.html          # App shell; Tailwind v4 entry point
-├── vite.config.js      # Vite 8 + @tailwindcss/vite plugin
+├── vite.config.js      # Vite 8 + @tailwindcss/vite plugin, single-file build
 ├── package.json
+├── packages/
+│   └── ptouch-driver/  # Printer driver, usable on its own
+│       └── src/
+│           ├── index.js     # Public interface
+│           ├── printer.js   # Status, checks, print & cut jobs
+│           ├── serial.js    # Connection state, chunked writes & status frames
+│           ├── transport.js # Byte streams over Web Serial and WebUSB
+│           ├── protocol.js  # Brother raster commands & canvas rasterization
+│           └── printers.js  # Known printer models & their capabilities
 ├── scripts/
 │   └── scan_ptouch.py  # BLE/BT diagnostic script (uv run)
 └── src/
+    ├── index.html      # App shell; Tailwind v4 entry point
     ├── style.css       # @import "tailwindcss" + custom CSS
-    ├── transport.js    # Byte streams over Web Serial and WebUSB
-    ├── serial.js       # Connection state, chunked writes & status frames
     ├── batch.js        # Batch list table, Excel paste & persistence
     ├── import.js       # Import sources & column detection
     ├── ods.js          # LibreOffice (.ods) parsing
     ├── importDialog.js # Column picker shown before importing
-    ├── printers.js     # Known printer models & their capabilities
-    ├── protocol.js     # Brother raster commands & canvas rasterization
     └── app.js          # UI event wiring & canvas rendering
 ```
 
 ---
 
-## Connection (`src/serial.js`, `src/transport.js`)
+## Printer Driver
 
-`transport.js` provides the byte stream over Web Serial or WebUSB.
-`serial.js` sends data in chunks and collects the status frames.
-
-| Property          | Web Serial                                 | WebUSB      |
-| ----------------- | ------------------------------------------ | ----------- |
-| Baud Rate         | 115200 (required by the API, but not used) | –           |
-| Chunk Size        | 512 bytes                                  | 16384 bytes |
-| Inter-chunk delay | 10 ms                                      | none        |
-| Timeout per chunk | 20 s                                       | 20 s        |
-
-```js
-import { SerialManager } from "./src/serial.js";
-
-const serial = new SerialManager();
-serial.onStatusChange = (status) => console.log(status);
-
-// Must be called inside a user-gesture handler:
-await serial.connect("serial"); // or "usb"
-await serial.sendData(myUint8Array);
-await serial.disconnect();
-```
-
----
-
-## Protocol Module (`src/protocol.js`)
-
-### Tape Configuration
-
-Print areas from Brother's raster command reference. The print head is always 128 dots wide; narrower tapes are **centred** automatically.
-
-| Width | Printable Dots | Offset (dots) | Bytes / Line |
-| ----- | -------------- | ------------- | ------------ |
-| 24 mm | 128            | 0             | 16           |
-| 18 mm | 112            | 8             | 16           |
-| 12 mm | 70             | 29            | 16           |
-| 9 mm  | 50             | 39            | 16           |
-| 6 mm  | 32             | 48            | 16           |
-
-### Print Job Pipeline (PT-E560BT / D460BT)
-
-```text
-buildInvalidation()          100 × 0x00 + ESC @  — reset printer
-  buildNotificationsOn()     1B 69 21 00     — report progress and errors
-  per label:
-  buildRasterMode()          1B 69 61 01     — raster mode
-  buildMediaCommand(mm, n)   1B 69 7A …      — media info (n9 = 0x02)
-  buildAutoCutOff()          1B 69 4D 00     — no full cut between labels
-  buildMarginCommand(14)     1B 69 64 0E 00  — 2 mm margin
-  buildNoCompression()       4D 00
-  buildAdvancedMode(h, c)    1B 69 4B n      — 0x04 half cut,
-                                               0x08 feed + full cut (last)
-  buildRasterLine(data)      47 lo hi …      — raster lines
-  buildEject()               1A              — print
-```
-
-### Canvas → Raster Conversion
-
-```text
-canvas.width  = label length (dots = number of raster lines)
-canvas.height = tape dots    (e.g., 128 for 24 mm)
-
-Bit packing (LSB-first, matches libptouch rasterline_setpixel):
-  pixel     = offsetDots + (tapeDots - 1 - dot)   ← centred, Y-flipped
-  byteIndex = (15) - floor(pixel / 8)             ← reverse-indexed
-  bitIndex  = pixel & 7                           ← LSB-first
-  line[byteIndex] |= 1 << bitIndex
-```
+Everything that talks to the printer is a library of its own without
+dependencies: [`packages/ptouch-driver`](packages/ptouch-driver). Its README
+describes how to use it in other projects and the protocol. Both builds of the
+app include it.
 
 ---
 
 ## Troubleshooting
 
-| Symptom                          | Likely Cause                              | Fix                                                             |
-| -------------------------------- | ----------------------------------------- | --------------------------------------------------------------- |
-| `navigator.serial` is undefined  | Not HTTPS / unsupported browser           | Use localhost in dev, deploy to HTTPS; use Chrome/Edge/Opera    |
-| Port picker is empty             | No serial port permission                 | `sudo usermod -a -G dialout $USER`, then re-login               |
-| Port picker is empty (BT, Linux) | rfcomm not bound                          | `sudo rfcomm bind 0 <MAC>` first                                |
-| Port picker is empty (BT)        | Printer not paired via OS                 | Pair through OS Bluetooth settings before opening the app       |
-| Port claimed by ModemManager     | ModemManager auto-connects serial devices | `sudo systemctl stop ModemManager`                              |
-| "… mm tape is loaded, but …"     | Selected width does not match the tape    | Select the width of the loaded tape, or change the tape         |
-| Write errors during print        | Buffer overflow                           | Reduce `chunkSize` or increase `chunkDelayMs` in `transport.js` |
+| Symptom                          | Likely Cause                              | Fix                                                                           |
+| -------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------- |
+| `navigator.serial` is undefined  | Not HTTPS / unsupported browser           | Use localhost in dev, deploy to HTTPS; use Chrome/Edge/Opera                  |
+| Port picker is empty             | No serial port permission                 | `sudo usermod -a -G dialout $USER`, then re-login                             |
+| Port picker is empty (BT, Linux) | rfcomm not bound                          | `sudo rfcomm bind 0 <MAC>` first                                              |
+| Port picker is empty (BT)        | Printer not paired via OS                 | Pair through OS Bluetooth settings before opening the app                     |
+| Port claimed by ModemManager     | ModemManager auto-connects serial devices | `sudo systemctl stop ModemManager`                                            |
+| "… mm tape is loaded, but …"     | Selected width does not match the tape    | Select the width of the loaded tape, or change the tape                       |
+| Write errors during print        | Buffer overflow                           | Reduce `chunkSize` or increase `chunkDelayMs` in `transport.js` of the driver |
 
 ---
 

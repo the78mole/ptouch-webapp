@@ -1,0 +1,10 @@
+{
+  "name": "ptouch-driver",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Print on Brother P-touch label printers from the browser, over Bluetooth and USB",
+  "license": "MIT",
+  "type": "module",
+  "exports": "./src/index.js",
+  "sideEffects": false
+}
