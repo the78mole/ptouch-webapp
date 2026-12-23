@@ -30,10 +30,11 @@ import {
 export class PrinterError extends Error {
   /**
    * @param {"incompatible"|"printer_errors"|"wrong_tape"|"no_response"} code
-   * @param {object} [details]
+   * @param {{ model?: string, errors?: string[], loaded?: number, selected?: number }} [details]
    */
   constructor(code, details = {}) {
     super(`${code} ${JSON.stringify(details)}`);
+    /** @type {"incompatible"|"printer_errors"|"wrong_tape"|"no_response"} */
     this.code = code;
     this.details = details;
   }

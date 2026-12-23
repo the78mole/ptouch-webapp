@@ -37,10 +37,18 @@ const PRINT_DPI = 180;
 /** Blank margin before and after each label: 2 mm, the documented minimum */
 const MARGIN_DOTS = 14;
 
-/** Length in mm, rounded */
+/**
+ * Length in mm, rounded
+ *
+ * @param {number} dots
+ */
 export const dotsToMm = (dots) => Math.round((dots * 25.4) / PRINT_DPI);
 
-/** Length of a label on the tape, including the margins the printer adds */
+/**
+ * Length of a label on the tape, including the margins the printer adds
+ *
+ * @param {number} widthDots
+ */
 export const tapeLength = (widthDots) => widthDots + 2 * MARGIN_DOTS;
 
 /**
@@ -57,6 +65,8 @@ export const MIN_RASTER_LINES = 34;
  * The pixel offset is computed dynamically: offsetDots = (128 - dots) / 2.
  *
  * `dots` — printable dots for this tape width at 180 DPI
+ *
+ * @type {Record<number, { dots: number }>}
  */
 export const TAPE_CONFIG = {
   24: { dots: 128 },

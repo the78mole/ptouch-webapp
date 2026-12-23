@@ -2,17 +2,19 @@
 
 Print on Brother P-touch label printers from the browser, over Bluetooth (Web
 Serial) and USB (WebUSB). Plain JavaScript modules without dependencies and
-without any user interface. Tested on a PT-E560BT, see
-[Supported Printers](../../README.md#supported-printers) for other models.
+without any user interface. Tested on a PT-E560BT, other models are listed under
+[Supported Printers](https://github.com/the78mole/ptouch-webapp#supported-printers).
 
 It needs a Chromium-based browser and a page from HTTPS, `localhost` or a local
 file.
 
 ## Usage
 
-The package is not published on npm. Copy the folder, or add it as a
-[workspace](https://docs.npmjs.com/cli/using-npm/workspaces) as this repository
-does.
+```bash
+npm install ptouch-driver
+```
+
+TypeScript types are included.
 
 ```js
 import { PTouchPrinter, PrinterError, TAPE_CONFIG } from "ptouch-driver";
@@ -118,3 +120,24 @@ Bit packing (LSB-first, matches libptouch rasterline_setpixel):
   bitIndex  = pixel & 7                           ← LSB-first
   line[byteIndex] |= 1 << bitIndex
 ```
+
+## Releasing
+
+1. Raise `version` in `package.json` and merge that to `main`.
+2. Run **Actions → Publish driver to npm** on `main`.
+
+The workflow needs no token, but npm has to know it as a
+[trusted publisher](https://docs.npmjs.com/trusted-publishers) of the package.
+That can only be set up once the package exists, so the very first version is
+published by hand, from the root of the repository:
+
+```bash
+npm ci
+npm login
+npm publish -w ptouch-driver
+```
+
+Then add the trusted publisher in the package settings on npmjs.com: GitHub
+Actions, repository `the78mole/ptouch-webapp`, workflow `publish-driver.yml`.
+npm drops the entry if no release follows within two days, so do this shortly
+before the second release.
