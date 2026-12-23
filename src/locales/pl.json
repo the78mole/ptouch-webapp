@@ -96,7 +96,9 @@
     "google_ok": "Wczytaj",
     "google_bad_link": "to nie jest link do dokumentu w Arkuszach Google",
     "google_not_shared": "nie uda\u0142o si\u0119 wczyta\u0107 dokumentu. Czy jest udost\u0119pniony dla \u201eKa\u017cda osoba maj\u0105ca link\u201d?",
-    "cancelled": "anulowano"
+    "cancelled": "anulowano",
+    "too_large": "plik jest za du\u017cy",
+    "google_timeout": "Arkusze Google nie odpowiedzia\u0142y na czas, spr\u00f3buj ponownie"
   },
   "tape": {
     "title": "Ta\u015bma i druk",

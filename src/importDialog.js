@@ -3,7 +3,7 @@
  */
 
 import { t } from "./i18n.js";
-import { guessMapping, mapRows } from "./import.js";
+import { columnCount, guessMapping, mapRows } from "./import.js";
 import { clampCopies } from "./batch.js";
 
 const PREVIEW_ROWS = 5;
@@ -47,7 +47,7 @@ function columnName(index) {
 /** Fill the column pickers, labelled with the first cell of each column. */
 function showMapping(mapping) {
   const rows = currentRows();
-  const columns = Math.max(...rows.map((row) => row.length));
+  const columns = columnCount(rows);
   for (const f of FIELDS) {
     const options = [new Option(t("import.no_column"), "-1")];
     for (let i = 0; i < columns; i++) {
@@ -99,6 +99,8 @@ okBtn.addEventListener("click", () => {
  * @param {(rows: object[], replace: boolean) => void} callback
  */
 export function openImportDialog(newSheets, hasRows, callback) {
+  // Two imports may load at the same time; the one that finishes last is shown.
+  if (dialog.open) dialog.close();
   sheets = newSheets;
   onImport = callback;
   sheetSelect.replaceChildren(...sheets.map(({ name }) => new Option(name)));

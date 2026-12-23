@@ -8,6 +8,9 @@
 
 import { openSerial, openUsb } from "./transport.js";
 
+/** Received bytes to keep; more is only sent by a malfunctioning device. */
+const MAX_RECEIVED = 4096;
+
 /**
  * How long the printer may refuse a single chunk. It takes in data only as
  * fast as it prints, so the limit applies per chunk, not per job.
@@ -80,6 +83,8 @@ export class SerialManager {
     transport = await (kind === "usb" ? openUsb : openSerial)({
       onData: (data) => {
         for (const byte of data) this.#received.push(byte);
+        if (this.#received.length > MAX_RECEIVED)
+          this.#received.splice(0, this.#received.length - MAX_RECEIVED);
         this.#wake();
       },
       onEnd: () => {

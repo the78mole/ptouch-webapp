@@ -391,7 +391,7 @@ Bit packing (LSB-first, matches libptouch rasterline_setpixel):
 | Port picker is empty (BT, Linux) | rfcomm not bound                          | `sudo rfcomm bind 0 <MAC>` first                                |
 | Port picker is empty (BT)        | Printer not paired via OS                 | Pair through OS Bluetooth settings before opening the app       |
 | Port claimed by ModemManager     | ModemManager auto-connects serial devices | `sudo systemctl stop ModemManager`                              |
-| Print garbled / no output        | Wrong tape width selected                 | Match the tape actually loaded in the printer                   |
+| "… mm tape is loaded, but …"     | Selected width does not match the tape    | Select the width of the loaded tape, or change the tape         |
 | Write errors during print        | Buffer overflow                           | Reduce `chunkSize` or increase `chunkDelayMs` in `transport.js` |
 
 ---

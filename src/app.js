@@ -205,7 +205,7 @@ const previewCanvas = /** @type {HTMLCanvasElement}  */ (
 const renderCanvas = /** @type {HTMLCanvasElement}  */ (
   document.getElementById("render-canvas")
 );
-const scaleInfoEl = /** @type {HTMLParagraphElement} */ (
+const scaleInfoEl = /** @type {HTMLSpanElement} */ (
   document.getElementById("scale-info")
 );
 
@@ -560,11 +560,7 @@ async function renderLabel() {
 
   // ── Update dimension display ──
   if (scaleInfoEl) {
-    scaleInfoEl.innerHTML = `<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-         <path d="M3 12h18M3 12l4-4M3 12l4 4M21 12l-4-4M21 12l-4 4"/>
-       </svg>
-       <span>${dotsToMm(tapeLength(label.width))}&thinsp;×&thinsp;${spec.tapeMm}&thinsp;mm</span>`;
+    scaleInfoEl.textContent = `${dotsToMm(tapeLength(label.width))}\u2009×\u2009${spec.tapeMm}\u2009mm`;
   }
 
   renderCanvas.width = label.width;
@@ -634,8 +630,8 @@ function loadSettings() {
     return;
   }
 
-  if (settings.mode !== undefined) {
-    for (const p of modePills) p.checked = p.value === settings.mode;
+  for (const p of modePills) {
+    if (p.value === settings.mode) p.checked = true;
   }
   if (settings.text !== undefined) labelTextarea.value = settings.text;
   if (settings.fontSize !== undefined) {
@@ -768,6 +764,16 @@ const googleOkBtn = /** @type {HTMLButtonElement} */ (
   document.getElementById("google-ok")
 );
 
+/** Aborts the running load; null if there is none. */
+let googleLoad = null;
+
+googleDialog.addEventListener("close", () => {
+  // Closed while loading: the user changed their mind.
+  googleLoad?.abort();
+  googleLoad = null;
+  googleOkBtn.disabled = false;
+});
+
 document.getElementById("batch-google").addEventListener("click", () => {
   googleLink.value = localStorage.getItem(GOOGLE_LINK_KEY) ?? "";
   googleError.textContent = "";
@@ -784,15 +790,17 @@ document.getElementById("google-form").addEventListener("submit", async (e) => {
   const link = googleLink.value.trim();
   googleError.textContent = "";
   googleOkBtn.disabled = true;
-  const sheets = readGoogleSheets(link);
+  const load = new AbortController();
+  googleLoad = load;
   const error = await importSheets(
-    sheets.then((result) => {
-      // Closed while loading: the user changed their mind.
-      if (!googleDialog.open) throw new ImportError("cancelled");
+    readGoogleSheets(link, load.signal).then((result) => {
+      if (load.signal.aborted) throw new ImportError("cancelled");
+      googleLoad = null;
       googleDialog.close();
       return result;
     }),
   );
+  if (load.signal.aborted) return;
   googleOkBtn.disabled = false;
   if (error) googleError.textContent = error;
   else localStorage.setItem(GOOGLE_LINK_KEY, link);
@@ -930,19 +938,24 @@ function jobErrorText(err) {
 }
 
 /**
- * Ask the printer whether it is ready and has the right tape loaded. Printers
- * that do not answer are given the benefit of the doubt.
+ * Ask the printer whether it is ready and has the right tape loaded. A printer
+ * that has never answered since connecting is given the benefit of the doubt.
  *
  * @param {number|null} tapeMm - required tape width, null for any
  * @throws if the job must not be sent
  */
 async function checkPrinter(tapeMm) {
+  if (printer.model?.support === "incompatible") {
+    throw new Error(t("printer.incompatible", { model: printer.model.name }));
+  }
+
   let status;
   try {
     status = await fetchStatus();
   } catch (err) {
     if (err instanceof ConnectionLostError || err instanceof WriteTimeoutError)
       throw err;
+    if (printer.status) throw err; // it did answer before
     log("warn", "Tape was not checked:", err.message);
     return;
   }
@@ -999,8 +1012,14 @@ class JobMonitor {
     while (Date.now() < end && !cancelled()) {
       if (this.#printed >= this.#sent) return true;
       const received = await this.#readEvent(500);
-      // Between two labels the printer may be idle for a moment, too.
-      if (!received && this.#idleSince && Date.now() - this.#idleSince > 2000)
+      // Fallback for printers that report phases but not single labels. They
+      // may be idle for a moment between two labels, too.
+      if (
+        !received &&
+        !this.#printed &&
+        this.#idleSince &&
+        Date.now() - this.#idleSince > 2000
+      )
         return true;
     }
     return this.#printed >= this.#sent;
@@ -1128,8 +1147,9 @@ async function printBatch() {
     // The last label sent expects a successor, so cut the strip off explicitly.
     // Not before it is printed: the cut job starts with a reset.
     if (sent > 0) {
-      await job.finish();
-      if (!settings.chain) await sendCut(settings.tapeMm);
+      const finished = await job.finish();
+      if (!finished) log("warn", "Labels not confirmed, strip was not cut.");
+      else if (!settings.chain) await sendCut(settings.tapeMm);
     }
     log("warn", `Batch stopped after ${sent}/${total} labels.`);
     showToast(t("toast.batch_stopped", { sent, total }));

@@ -96,7 +96,9 @@
     "google_ok": "Load",
     "google_bad_link": "this is not a link to a Google Sheets document",
     "google_not_shared": "the document could not be loaded. Is it shared with \u201cAnyone with the link\u201d?",
-    "cancelled": "cancelled"
+    "cancelled": "cancelled",
+    "too_large": "the file is too large",
+    "google_timeout": "Google Sheets did not answer in time, please try again"
   },
   "tape": {
     "title": "Tape & Print",

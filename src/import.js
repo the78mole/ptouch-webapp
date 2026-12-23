@@ -80,8 +80,18 @@ function decodeText(bytes) {
 
 function cellToString(value) {
   if (value === null || value === undefined) return "";
-  if (value instanceof Date)
-    return value.toLocaleDateString(undefined, { timeZone: "UTC" });
+  if (value instanceof Date) {
+    // Excel stores times as fractions of a day, which are off by some ms.
+    const date = new Date(Math.round(value.getTime() / 1000) * 1000);
+    const hasTime = date.getTime() % 86_400_000 !== 0;
+    return date.toLocaleString(undefined, {
+      timeZone: "UTC",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      ...(hasTime && { hour: "2-digit", minute: "2-digit" }),
+    });
+  }
   return String(value);
 }
 
@@ -93,12 +103,25 @@ export class ImportError extends Error {
   }
 }
 
+/** Far more than a label list needs, but safe for the browser. */
+const MAX_FILE_BYTES = 20_000_000;
+const MAX_UNPACKED_BYTES = 100_000_000;
+
+/** How long loading from Google Sheets may take */
+const DOWNLOAD_TIMEOUT_MS = 30_000;
+
 /** Read an XLSX or ODS file; both are ZIP archives. */
 async function readWorkbook(blob, bytes) {
   // Loaded on demand: most visits never import a spreadsheet.
   const { unzipSync, strFromU8 } = await import("fflate");
+  let unpackedBytes = 0;
   const content = unzipSync(bytes, {
-    filter: ({ name }) => name === "content.xml",
+    filter: ({ name, originalSize }) => {
+      unpackedBytes += originalSize;
+      if (unpackedBytes > MAX_UNPACKED_BYTES)
+        throw new ImportError("too_large");
+      return name === "content.xml";
+    },
   })["content.xml"];
   if (content) {
     const { parseOdsContent } = await import("./ods.js");
@@ -121,6 +144,7 @@ async function readWorkbook(blob, bytes) {
  * @throws {ImportError}
  */
 export async function readSheets(blob, name) {
+  if (blob.size > MAX_FILE_BYTES) throw new ImportError("too_large");
   const bytes = new Uint8Array(await blob.arrayBuffer());
   if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new ImportError("old_xls");
 
@@ -144,30 +168,42 @@ export async function readSheets(blob, name) {
  * has the link.
  *
  * @param {string} link - address of the document
+ * @param {AbortSignal} signal - to cancel loading
  * @returns {Promise<Sheet[]>}
  * @throws {ImportError}
  */
-export async function readGoogleSheets(link) {
+export async function readGoogleSheets(link, signal) {
   const id =
     /docs\.google\.com\/spreadsheets\/(?:u\/\d+\/)?d\/([\w-]{20,})/.exec(
       link,
     )?.[1];
   if (!id) throw new ImportError("google_bad_link");
 
+  const timeout = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS);
   let blob;
   try {
     const response = await fetch(
       `https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`,
-      { credentials: "omit", referrerPolicy: "no-referrer" },
+      {
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        signal: AbortSignal.any([signal, timeout]),
+      },
     );
     if (response.ok) blob = await response.blob();
   } catch {
+    if (signal.aborted) throw new ImportError("cancelled");
+    if (timeout.aborted) throw new ImportError("google_timeout");
     // Private documents redirect to the login page, which fetch may not read.
   }
   if (!blob?.type.includes("spreadsheetml"))
     throw new ImportError("google_not_shared");
   return readSheets(blob, "Google Sheets");
 }
+
+/** Number of columns of the widest row. */
+export const columnCount = (rows) =>
+  rows.reduce((max, row) => Math.max(max, row.length), 0);
 
 /**
  * Guess which columns hold what, from the header names or else the content.
@@ -176,7 +212,7 @@ export async function readGoogleSheets(link) {
  * @returns {Mapping}
  */
 export function guessMapping(rows) {
-  const columns = Math.max(...rows.map((row) => row.length));
+  const columns = columnCount(rows);
   const indexes = Array.from({ length: columns }, (_, i) => i);
   const mapping = { header: false, text: -1, qr: -1, copies: -1 };
   const isFree = (i) => i !== mapping.qr && i !== mapping.copies;

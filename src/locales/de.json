@@ -96,7 +96,9 @@
     "google_ok": "Laden",
     "google_bad_link": "das ist kein Link zu einem Google-Tabellen-Dokument",
     "google_not_shared": "das Dokument konnte nicht geladen werden. Ist es f\u00fcr \u201eJeder, der \u00fcber den Link verf\u00fcgt\u201c freigegeben?",
-    "cancelled": "abgebrochen"
+    "cancelled": "abgebrochen",
+    "too_large": "die Datei ist zu gro\u00df",
+    "google_timeout": "Google Sheets hat nicht rechtzeitig geantwortet, bitte erneut versuchen"
   },
   "tape": {
     "title": "Band & Druck",
