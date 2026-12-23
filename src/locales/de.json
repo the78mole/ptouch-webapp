@@ -1,25 +1,51 @@
 {
+  "language_name": "Deutsch",
   "header": {
     "connect": "Drucker verbinden",
+    "connect_usb": "\u00dcber USB verbinden",
     "disconnect": "Trennen",
     "connecting": "Verbinde\u2026",
     "log": "Log",
-    "help": "Hilfe"
+    "help": "Hilfe",
+    "language": "Sprache"
   },
   "status": {
     "disconnected": "Getrennt",
     "connected": "Verbunden",
     "reconnecting": "Verbinde neu\u2026"
   },
+  "mode": {
+    "title": "Druckmodus",
+    "single": "Einzelnes Etikett",
+    "batch": "Stapelliste"
+  },
   "preview": {
     "title": "Vorschau"
   },
   "bt_help": {
-    "title": "Bluetooth-Verbindung (Linux)",
-    "step1": "Drucker einschalten &amp; pairen: <span class=\"font-mono text-blue-100\">bluetoothctl</span> &rarr; <span class=\"font-mono text-blue-100\">pair &lt;MAC&gt;</span>",
-    "step2": "Serielle Verbindung herstellen: <span class=\"font-mono text-blue-100\">sudo rfcomm connect 0 &lt;MAC&gt; 1</span> &nbsp;&mdash;&nbsp;oder via GNOME Bluetooth &rsaquo; <em>Serial verbinden</em>",
-    "step3": "In dieser App auf <strong class=\"text-blue-100\">Drucker verbinden</strong> klicken und den Eintrag <span class=\"font-mono text-blue-100\">/dev/rfcomm0</span> (oder <span class=\"font-mono text-blue-100\">rfcomm1&hellip;</span>) ausw&auml;hlen.",
-    "tip": "Tipp: Einmal pairen gen&uuml;gt &mdash; danach reicht ab Schritt&nbsp;2."
+    "open": "Hilfe zur Verbindung",
+    "close": "Hilfe schlie\u00dfen",
+    "windows": {
+      "title": "Verbindung \u00fcber Bluetooth (Windows)",
+      "step1": "Drucker einschalten und unter <strong class=\"text-blue-100\">Einstellungen &rsaquo; Bluetooth und Ger\u00e4te &rsaquo; Ger\u00e4t hinzuf\u00fcgen</strong> koppeln.",
+      "step2": "In dieser App auf <strong class=\"text-blue-100\">Drucker verbinden</strong> klicken und den <span class=\"font-mono text-blue-100\">COM</span>-Port des Druckers ausw\u00e4hlen.",
+      "step3": "Werden zwei Ports angezeigt, funktioniert nur der ausgehende. Welcher das ist, zeigt Windows unter <strong class=\"text-blue-100\">Weitere Bluetooth-Einstellungen &rsaquo; COM-Anschl\u00fcsse</strong>.",
+      "tip": "Tipp: Koppeln ist nur einmal n\u00f6tig. Wenn die Verbindung fehlschl\u00e4gt, pr\u00fcfen, ob sich der Drucker ausgeschaltet hat."
+    },
+    "mac": {
+      "title": "Verbindung \u00fcber Bluetooth (macOS)",
+      "step1": "Drucker einschalten und unter <strong class=\"text-blue-100\">Systemeinstellungen &rsaquo; Bluetooth</strong> verbinden.",
+      "step2": "In dieser App auf <strong class=\"text-blue-100\">Drucker verbinden</strong> klicken.",
+      "step3": "Den Eintrag mit dem Namen des Druckers ausw\u00e4hlen, z.&nbsp;B. <span class=\"font-mono text-blue-100\">PT-E560BT_xxxx</span>.",
+      "tip": "Tipp: Koppeln ist nur einmal n\u00f6tig. Wenn die Verbindung fehlschl\u00e4gt, pr\u00fcfen, ob sich der Drucker ausgeschaltet hat."
+    },
+    "linux": {
+      "title": "Bluetooth-Verbindung (Linux)",
+      "step1": "Drucker einschalten &amp; pairen: <span class=\"font-mono text-blue-100\">bluetoothctl</span> &rarr; <span class=\"font-mono text-blue-100\">pair &lt;MAC&gt;</span>",
+      "step2": "Serielle Verbindung herstellen: <span class=\"font-mono text-blue-100\">sudo rfcomm connect 0 &lt;MAC&gt; 1</span> &nbsp;&mdash;&nbsp;oder via GNOME Bluetooth &rsaquo; <em>Serial verbinden</em>",
+      "step3": "In dieser App auf <strong class=\"text-blue-100\">Drucker verbinden</strong> klicken und den Eintrag <span class=\"font-mono text-blue-100\">/dev/rfcomm0</span> (oder <span class=\"font-mono text-blue-100\">rfcomm1&hellip;</span>) ausw&auml;hlen.",
+      "tip": "Tipp: Einmal pairen gen&uuml;gt &mdash; danach reicht ab Schritt&nbsp;2."
+    }
   },
   "label": {
     "title": "Etikett-Inhalt",
@@ -34,12 +60,49 @@
     "qr_ec": "Fehlerkorrektur",
     "qr_placeholder": "URL oder Text f\u00fcr QR-Code\u2026"
   },
+  "batch": {
+    "title": "Stapelliste",
+    "clear": "Liste leeren",
+    "clear_confirm": "Alle Zeilen der Liste l\u00f6schen?",
+    "hint": "Etiketten eintippen oder Zellen aus Excel, LibreOffice oder Google Tabellen einf\u00fcgen. Enter = n\u00e4chste Zeile, Alt+Enter = Zeilenumbruch. Schrift-, Band- und Schnitteinstellungen unten gelten f\u00fcr alle Etiketten.",
+    "col_text": "Text",
+    "col_qr": "QR-Code",
+    "col_copies": "Kopien",
+    "delete_row": "Zeile l\u00f6schen",
+    "summary": "Zeilen: {{rows}} \u00b7 Etiketten inkl. Kopien: {{count}} \u00b7 ca. {{length}} mm Band",
+    "qr_off_warning": "Die QR-Code-Position steht auf Aus, daher wird die QR-Code-Spalte nicht gedruckt.",
+    "half_cut_off_warning": "Halbschnitt ist aus: Die Etiketten kommen als ein Streifen ohne Schnitte dazwischen heraus.",
+    "qr_error": "Zeile {{row}}: QR-Code kann nicht erstellt werden ({{msg}})",
+    "chain_warning": "Kettendruck ist an: Das letzte Etikett bleibt bis zum n\u00e4chsten Druck oder Schneiden im Drucker."
+  },
+  "import": {
+    "button": "Datei importieren",
+    "title": "Etiketten importieren",
+    "sheet": "Tabellenblatt",
+    "columns_hint": "W\u00e4hlen Sie, welche Spalte der Datei f\u00fcr welches Feld verwendet wird.",
+    "no_column": "\u2014 keine \u2014",
+    "header": "Erste Zeile enth\u00e4lt Spaltennamen",
+    "replace": "Aktuelle Liste ersetzen statt erg\u00e4nzen",
+    "cancel": "Abbrechen",
+    "ok": "Importieren (Zeilen: {{count}})",
+    "empty": "Die Datei enth\u00e4lt keine Daten",
+    "old_xls": "Alte .xls-Dateien werden nicht unterst\u00fctzt, bitte als .xlsx oder .csv speichern",
+    "error": "Import fehlgeschlagen: {{msg}}",
+    "button_title": "CSV, Excel (.xlsx) oder LibreOffice (.ods)",
+    "google_button": "Google Tabellen",
+    "google_title": "Aus Google Tabellen importieren",
+    "google_hint": "In Google Tabellen auf \u201eFreigeben\u201c klicken und den allgemeinen Zugriff auf \u201eJeder, der \u00fcber den Link verf\u00fcgt\u201c setzen. Dann den Link hier einf\u00fcgen. Alternativ die Zellen kopieren und direkt in die Liste einf\u00fcgen, das geht auch ohne Freigabe.",
+    "google_link": "Link zur Tabelle",
+    "google_ok": "Laden",
+    "google_bad_link": "das ist kein Link zu einem Google-Tabellen-Dokument",
+    "google_not_shared": "das Dokument konnte nicht geladen werden. Ist es f\u00fcr \u201eJeder, der \u00fcber den Link verf\u00fcgt\u201c freigegeben?",
+    "cancelled": "abgebrochen",
+    "too_large": "die Datei ist zu gro\u00df",
+    "google_timeout": "Google Sheets hat nicht rechtzeitig geantwortet, bitte erneut versuchen"
+  },
   "tape": {
     "title": "Band & Druck",
     "width": "Bandbreite",
-    "not_queried": "Nicht abgefragt",
-    "query_btn": "\ud83d\udd0d Abfragen",
-    "query_title": "Band- und Medieninfo vom Drucker lesen",
     "half_cut": "Halbschnitt zwischen Etiketten",
     "half_cut_desc": "Teildurchschnitt f\u00fcr leichtes Abrei\u00dfen",
     "chain_print": "Kettendruck",
@@ -48,12 +111,34 @@
     "copies_dec_aria": "Kopien verringern",
     "copies_inc_aria": "Kopien erh\u00f6hen"
   },
+  "printer": {
+    "title": "Drucker",
+    "refresh": "Aktualisieren",
+    "refresh_title": "Modell, Batterie und Band vom Drucker lesen",
+    "not_connected": "Kein Drucker verbunden. Drucker einschalten und auf \u201eDrucker verbinden\u201c klicken.",
+    "model": "Modell",
+    "battery": "Batterie",
+    "tape": "Eingelegtes Band",
+    "cutter": "Schneider",
+    "cutter_half": "Automatisch, mit Halbschnitt",
+    "cutter_full": "Automatisch, ohne Halbschnitt",
+    "cutter_manual": "Manuell",
+    "unknown": "Das Druckermodell wurde nicht erkannt. Halbschnitt und automatisches Schneiden funktionieren eventuell nicht wie erwartet.",
+    "untested": "Diese App wurde mit dem {{model}} noch nicht getestet. Bitte zuerst zwei Etiketten probieren.",
+    "incompatible": "{{model}}: anderer Druckkopf (360 dpi), nicht unterst\u00fctzt. Etiketten werden nicht korrekt gedruckt.",
+    "no_half_cut": "Der {{model}} hat keinen Halbschneider: Die Etiketten kommen als ein Streifen ohne Schnitte dazwischen heraus.",
+    "manual_cut": "Der {{model}} hat keinen automatischen Schneider: Das Band mit dem Hebel am Drucker abschneiden.",
+    "tape_width": "Das eingelegte {{width}}-mm-Band ist in dieser App nicht ausw\u00e4hlbar."
+  },
   "print": {
     "print_btn": "\ud83d\udda8 Etikett drucken",
     "printing": "\u23f3 Drucke\u2026",
     "cut_btn": "\u2702 Schneiden",
     "cut_title": "Band einziehen und schneiden (kein Druck)",
-    "web_serial_hint": "Web Serial ben\u00f6tigt <strong class=\"text-zinc-500\">HTTPS</strong> oder <code class=\"text-zinc-500\">localhost</code> sowie Chrome / Edge / Opera."
+    "web_serial_hint": "Web Serial ben\u00f6tigt <strong class=\"text-zinc-500\">HTTPS</strong> oder <code class=\"text-zinc-500\">localhost</code> sowie Chrome / Edge / Opera.",
+    "print_batch_btn": "\ud83d\udda8 Stapel drucken (Etiketten: {{count}})",
+    "progress": "\u23f3 Sende {{current}} / {{total}}\u2026",
+    "stop_btn": "\u25a0 Stopp"
   },
   "log": {
     "title": "Debug-Log",
@@ -61,12 +146,81 @@
   },
   "toast": {
     "not_connected": "Bitte erst Drucker verbinden.",
-    "print_sent": "Druckauftrag gesendet \u2713",
     "print_error": "Druckfehler: {{msg}}",
     "cut_sent": "Band geschnitten \u2713",
     "cut_error": "Schneidefehler: {{msg}}",
-    "invalid_status": "Ung\u00fcltige Statusantwort",
     "query_error": "Abfragefehler: {{msg}}",
-    "connection_failed": "Verbindung fehlgeschlagen: {{msg}}"
+    "connection_failed": "Verbindung fehlgeschlagen: {{msg}}",
+    "batch_stopped": "Nach {{sent}} von {{total}} Etiketten gestoppt",
+    "printer_error": "Drucker meldet: {{msg}}",
+    "open_failed": "Verbindung zum Drucker nicht m\u00f6glich. Ist er eingeschaltet (er schaltet sich bei Nichtbenutzung selbst aus) und wird er nicht von einem anderen Tab oder Programm verwendet? Bei Bluetooth den anderen Port versuchen, falls zwei angezeigt werden.",
+    "open_failed_linux": "Unter Linux au\u00dferdem pr\u00fcfen, ob Sie in der Gruppe \u201edialout\u201c sind und der Drucker bei Bluetooth mit rfcomm verbunden ist (siehe Hilfe).",
+    "printed": "Gedruckt \u2713",
+    "batch_printed": "Stapel gedruckt: {{count}} Etiketten \u2713",
+    "print_unconfirmed": "Alles gesendet, aber der Drucker hat nicht best\u00e4tigt, dass er fertig ist.",
+    "wrong_tape": "Eingelegt ist {{loaded}}-mm-Band, ausgew\u00e4hlt sind {{selected}} mm",
+    "no_response": "der Drucker antwortet nicht",
+    "connection_lost": "die Verbindung zum Drucker ist abgebrochen",
+    "write_timeout": "der Drucker nimmt keine Daten an. Falls er h\u00e4ngt, bitte aus- und wieder einschalten.",
+    "open_failed_usb": "Der Drucker l\u00e4sst sich \u00fcber USB nicht \u00f6ffnen. Wird er von einem anderen Tab oder Programm verwendet?",
+    "open_failed_usb_windows": "Unter Windows sperrt der Brother-Treiber den Zugriff aus dem Browser. Bluetooth verwenden oder dem Drucker mit Zadig den WinUSB-Treiber zuweisen.",
+    "open_failed_usb_linux": "Unter Linux ist eine udev-Regel f\u00fcr den Brother-Drucker n\u00f6tig, eventuell muss auch das Modul usblp entladen werden (siehe README)."
+  },
+  "printer_errors": {
+    "no_media": "kein Band",
+    "cutter_jam": "Schneider blockiert",
+    "weak_batteries": "Batterie fast leer",
+    "in_use": "Drucker in Benutzung",
+    "high_voltage": "falsches Netzteil",
+    "wrong_media": "falsches Band",
+    "communication": "Kommunikationsfehler",
+    "buffer_full": "Puffer voll",
+    "cover_open": "Abdeckung offen",
+    "overheating": "\u00fcberhitzt",
+    "system": "Systemfehler"
+  },
+  "tape_types": {
+    "0x00": "Kein Band",
+    "0x01": "Laminiert",
+    "0x03": "Nicht laminiert",
+    "0x04": "Textilband",
+    "0x11": "Schrumpfschlauch 2:1",
+    "0x14": "Flexi-Tape",
+    "0x15": "Satinband",
+    "0x16": "Selbstlaminierend",
+    "0x17": "Schrumpfschlauch 3:1",
+    "0xff": "Nicht kompatibles Band"
+  },
+  "tape_colors": {
+    "0x01": "Wei\u00df",
+    "0x02": "Andere Farbe",
+    "0x03": "Transparent",
+    "0x04": "Rot",
+    "0x05": "Blau",
+    "0x06": "Gelb",
+    "0x07": "Gr\u00fcn",
+    "0x08": "Schwarz",
+    "0x09": "Transparent (wei\u00dfe Schrift)",
+    "0x20": "Mattwei\u00df",
+    "0x21": "Matt transparent",
+    "0x22": "Mattsilber",
+    "0x23": "Satingold",
+    "0x24": "Satinsilber",
+    "0x30": "Blau (D)",
+    "0x31": "Rot (D)",
+    "0x40": "Neonorange",
+    "0x41": "Neongelb",
+    "0x50": "Beerenrosa",
+    "0x51": "Hellgrau",
+    "0x52": "Limettengr\u00fcn",
+    "0x60": "Gelb (F)",
+    "0x61": "Rosa (F)",
+    "0x62": "Blau (F)",
+    "0x70": "Wei\u00df",
+    "0x90": "Wei\u00df",
+    "0x91": "Gelb",
+    "0xf0": "Reinigungsband",
+    "0xf1": "Schablonenband",
+    "0xff": "Nicht kompatibel"
   }
 }

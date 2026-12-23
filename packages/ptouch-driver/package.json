@@ -1,0 +1,44 @@
+{
+  "name": "ptouch-driver",
+  "version": "1.0.0",
+  "description": "Print on Brother P-touch label printers from the browser, over Bluetooth and USB",
+  "keywords": [
+    "brother",
+    "p-touch",
+    "ptouch",
+    "label",
+    "printer",
+    "web-serial",
+    "webusb",
+    "bluetooth"
+  ],
+  "homepage": "https://github.com/the78mole/ptouch-webapp/tree/main/packages/ptouch-driver#readme",
+  "bugs": "https://github.com/the78mole/ptouch-webapp/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/the78mole/ptouch-webapp.git",
+    "directory": "packages/ptouch-driver"
+  },
+  "license": "MIT",
+  "author": "Daniel Glaser",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "types": "./types/index.d.ts",
+  "files": [
+    "src",
+    "types"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build:types": "tsc -p .",
+    "prepack": "npm run build:types"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

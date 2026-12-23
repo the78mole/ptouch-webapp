@@ -3,17 +3,25 @@
   "version": "1.0.0",
   "description": "Brother P-Touch Label Printer Web App via Web Bluetooth",
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:single": "vite build --mode single",
     "preview": "vite preview"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.0",
     "tailwindcss": "^4.3.0",
+    "typescript": "^7.1.2",
     "vite": "^8.0.13"
   },
   "dependencies": {
-    "qrcode": "^1.5.4"
+    "fflate": "0.8.4",
+    "ptouch-driver": "^1.0.0",
+    "qrcode": "^1.5.4",
+    "read-excel-file": "9.3.20"
   }
 }

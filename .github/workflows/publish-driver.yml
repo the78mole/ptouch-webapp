@@ -1,0 +1,38 @@
+# Publish packages/ptouch-driver to npm
+#
+# Started by hand after raising the version in its package.json. npm refuses a
+# version that already exists.
+#
+# Prerequisite: this workflow is a trusted publisher of the package on npmjs.com,
+# see "Releasing" in packages/ptouch-driver/README.md. No token is needed.
+
+name: Publish driver to npm
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # trusted publishing
+
+jobs:
+  publish:
+    name: Publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24 # trusted publishing needs npm 11.5.1 or later
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Publish
+        run: npm publish -w ptouch-driver
