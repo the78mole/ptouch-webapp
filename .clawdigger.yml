@@ -1,0 +1,8 @@
+# Settings for the reviews of this repository by ClawDigger.
+# The service only reads them from the target branch. All keys:
+# https://github.com/the78mole/ClawDiggerTunnelVision/blob/main/docs/installation.md
+
+language: English
+
+after_push: true    # review the new part after every push
+batch: [outside]    # reviews for people from outside may take longer at half the price
