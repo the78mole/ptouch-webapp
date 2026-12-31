@@ -3,6 +3,8 @@ node_modules/
 
 # Build output
 dist/
+dist-single/
+packages/*/types/
 
 # Editor / OS
 .DS_Store
