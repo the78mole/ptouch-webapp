@@ -20,18 +20,18 @@ No backend required — everything runs entirely in the browser.
 
 ## Features
 
-| Feature                    | Details                                          |
-| -------------------------- | ------------------------------------------------ |
-| 🔌 Web Serial / WebUSB     | Connects via paired Bluetooth or USB             |
-| 🖨 Brother Raster Protocol | Full ESC/P command set for PT-E series           |
-| ✂ Half-Cut                 | `ESC i K` bit 2 between labels for easy tear-off |
-| 🔗 Chain Printing          | `ESC i K` bit 3 off to minimise tape waste       |
-| 🔢 Copies                  | Print N copies with a single button press        |
-| 🛡 Checks                  | Refuses wrong tape, waits until printing is done |
-| 📋 Batch List              | Print a list of labels pasted from Excel         |
-| 👁 Live Preview            | Real-time canvas preview updates as you type     |
-| 📐 Multi-width tapes       | Supports 12 mm, 18 mm, and 24 mm TZe tapes       |
-| 📱 Mobile-first UI         | Responsive dark-mode interface                   |
+| Feature                    | Details                                           |
+| -------------------------- | ------------------------------------------------- |
+| 🔌 Web Serial / WebUSB     | Connects via paired Bluetooth or USB              |
+| 🖨 Brother Raster Protocol | Full ESC/P command set for PT-E series            |
+| ✂ Half-Cut                 | `ESC i K` bit 2 between labels for easy tear-off  |
+| 🔗 Chain Printing          | `ESC i K` bit 3 off to minimise tape waste        |
+| 🔢 Copies                  | Print N copies with a single button press         |
+| 🛡 Checks                  | Refuses wrong media, waits until printing is done |
+| 📋 Batch List              | Print a list of labels pasted from Excel          |
+| 👁 Live Preview            | Real-time canvas preview updates as you type      |
+| 📐 Tapes and tubes         | TZe tapes from 3.5 to 24 mm, HSe heat-shrink tube |
+| 📱 Mobile-first UI         | Responsive dark-mode interface                    |
 
 ---
 
@@ -157,7 +157,7 @@ small systemd service.
 ## Supported Printers
 
 After connecting, the app asks the printer for its model, battery level, tape
-and errors, selects the loaded tape width and adapts to what the model can do.
+and errors, selects the loaded tape or tube and adapts to what the model can do.
 
 | Model                          | Half cut | Automatic cut | Status                                |
 | ------------------------------ | -------- | ------------- | ------------------------------------- |
@@ -169,6 +169,16 @@ and errors, selects the loaded tape width and adapts to what the model can do.
 | PT-E550W, PT-P750W             | yes      | yes           | slightly different commands, untested |
 | PT-P710BT                      | no       | yes           | slightly different commands, untested |
 | PT-P900, P900W, P950NW, P910BT | yes      | yes           | not supported (360 dpi print head)    |
+
+HSe heat-shrink tubes are offered for the models whose Brother documentation
+lists them. They cannot be half cut, so several labels come out as one strip.
+
+| Model                              | HSe 2:1       | HSe 3:1       |
+| ---------------------------------- | ------------- | ------------- |
+| PT-E560BT, PT-E510                 | 5.8 – 23.6 mm | 5.2 – 21 mm   |
+| PT-E310BT                          | 5.8 – 17.7 mm | 5.2 – 11.2 mm |
+| PT-E550W, PT-P750W                 | 5.8 – 23.6 mm | 5.2 – 21 mm   |
+| PT-D410, D460BT, D610BT, PT-P710BT | –             | –             |
 
 The data lives in [`packages/ptouch-driver/src/printers.js`](packages/ptouch-driver/src/printers.js).
 
@@ -295,6 +305,7 @@ ptouch-webapp/
 │           ├── printer.js   # Status, checks, print & cut jobs
 │           ├── serial.js    # Connection state, chunked writes & status frames
 │           ├── transport.js # Byte streams over Web Serial and WebUSB
+│           ├── media.js     # Tapes & heat-shrink tubes, print areas
 │           ├── protocol.js  # Brother raster commands & canvas rasterization
 │           └── printers.js  # Known printer models & their capabilities
 ├── scripts/
@@ -329,7 +340,7 @@ app include it.
 | Port picker is empty (BT, Linux) | rfcomm not bound                          | `sudo rfcomm bind 0 <MAC>` first                                              |
 | Port picker is empty (BT)        | Printer not paired via OS                 | Pair through OS Bluetooth settings before opening the app                     |
 | Port claimed by ModemManager     | ModemManager auto-connects serial devices | `sudo systemctl stop ModemManager`                                            |
-| "… mm tape is loaded, but …"     | Selected width does not match the tape    | Select the width of the loaded tape, or change the tape                       |
+| "Loaded: … Selected: …"          | Another tape or tube is loaded            | Click **Refresh** to select what is loaded, or change the cassette            |
 | Write errors during print        | Buffer overflow                           | Reduce `chunkSize` or increase `chunkDelayMs` in `transport.js` of the driver |
 
 ---

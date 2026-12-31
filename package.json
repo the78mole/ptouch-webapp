@@ -10,7 +10,8 @@
     "dev": "vite",
     "build": "vite build",
     "build:single": "vite build --mode single",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "npm test --workspaces"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.0",

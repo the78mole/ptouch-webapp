@@ -3,7 +3,8 @@
  */
 
 import { SerialManager, WriteTimeoutError } from "./serial.js";
-import { findModel } from "./printers.js";
+import { defaultMediaInfo, findMedia, isTube } from "./media.js";
+import { findModel, supportsMedia } from "./printers.js";
 import {
   STATUS_HEADER,
   STATUS_SIZE,
@@ -24,17 +25,26 @@ import {
  *
  * - `incompatible`: `{ model }`, the print head differs
  * - `printer_errors`: `{ errors }`, names as in PrinterStatus
- * - `wrong_tape`: `{ loaded, selected }` in mm
+ * - `unsupported_media`: `{ model, selectedMedia }`, the model cannot use it
+ * - `wrong_tape`: `{ loaded, selected, loadedMedia, selectedMedia }`, widths in
+ *   mm and the media; `loadedMedia` is null if its type is not known
  * - `no_response`: none
  */
 export class PrinterError extends Error {
   /**
-   * @param {"incompatible"|"printer_errors"|"wrong_tape"|"no_response"} code
-   * @param {{ model?: string, errors?: string[], loaded?: number, selected?: number }} [details]
+   * @param {"incompatible"|"printer_errors"|"unsupported_media"|"wrong_tape"|"no_response"} code
+   * @param {{
+   *   model?: string,
+   *   errors?: string[],
+   *   loaded?: number,
+   *   selected?: number,
+   *   loadedMedia?: import("./media.js").Media|null,
+   *   selectedMedia?: import("./media.js").Media,
+   * }} [details]
    */
   constructor(code, details = {}) {
     super(`${code} ${JSON.stringify(details)}`);
-    /** @type {"incompatible"|"printer_errors"|"wrong_tape"|"no_response"} */
+    /** @type {"incompatible"|"printer_errors"|"unsupported_media"|"wrong_tape"|"no_response"} */
     this.code = code;
     this.details = details;
   }
@@ -141,12 +151,14 @@ export class PTouchPrinter {
   /**
    * Print labels as one strip.
    *
-   * Asks the printer first whether it is ready and has the right tape loaded.
+   * Asks the printer first whether it is ready and has the right medium loaded.
    *
    * @param {Label[]} labels
    * @param {object} settings
-   * @param {number} settings.tapeMm - tape width, a key of TAPE_CONFIG
-   * @param {boolean} [settings.halfCut] - half cut between the labels
+   * @param {import("./media.js").Media} [settings.media] - one of MEDIA
+   * @param {number} [settings.tapeMm] - width of a TZe tape, instead of `media`
+   * @param {boolean} [settings.halfCut] - half cut between the labels; ignored
+   *   for heat-shrink tubes, which cannot be half cut
    * @param {boolean} [settings.chain] - do not cut the strip off at the end
    * @param {(sent: number, total: number) => void} [settings.onProgress] -
    *   called before each label and once all are sent
@@ -160,6 +172,7 @@ export class PTouchPrinter {
   async print(labels, settings) {
     const {
       tapeMm,
+      media = findMedia("tze", tapeMm),
       chain = false,
       onProgress = () => {},
       shouldStop = () => false,
@@ -169,11 +182,17 @@ export class PTouchPrinter {
     );
     const total = lengths.length;
 
-    await this.#checkReady(tapeMm);
-    this.#log("info", `Sending ${total} label(s), tape ${tapeMm}mm`);
+    await this.#checkReady(media);
+    const mediaInfo = this.#mediaInfo(media);
+    this.#log("info", `Sending ${total} label(s), ${media.id}`);
     const job = new JobMonitor(this.#serial, this.#log);
     let sent = 0;
-    for (const buffer of buildSeries(labels, settings)) {
+    for (const buffer of buildSeries(labels, {
+      media,
+      mediaInfo,
+      halfCut: settings.halfCut && !isTube(media),
+      chain,
+    })) {
       if (shouldStop()) break;
       // The first bytes help verify the command sequence.
       if (sent === 0) {
@@ -194,7 +213,7 @@ export class PTouchPrinter {
       let confirmed = await job.finish();
       if (!confirmed)
         this.#log("warn", "Labels not confirmed, strip was not cut.");
-      else if (!chain) confirmed = await this.#sendCut(tapeMm);
+      else if (!chain) confirmed = await this.#sendCut(mediaInfo);
       return { sent, total, confirmed };
     }
 
@@ -205,13 +224,18 @@ export class PTouchPrinter {
   /**
    * Feed the tape and cut it.
    *
-   * @param {number} tapeMm - used if the printer does not report its tape
+   * @param {import("./media.js").Media|number} media - or the width of a TZe
+   *   tape; used if the printer does not report what is loaded
    * @returns {Promise<boolean>} whether the printer confirmed it
    * @throws {PrinterError|import("./serial.js").ConnectionLostError|WriteTimeoutError}
    */
-  async cut(tapeMm) {
+  async cut(media) {
     await this.#checkReady(null);
-    return this.#sendCut(this.status?.tapeWidthMm || tapeMm);
+    return this.#sendCut(
+      this.#mediaInfo(
+        typeof media === "number" ? findMedia("tze", media) : media,
+      ),
+    );
   }
 
   // ─── Private helpers ──────────────────────────────────────────
@@ -222,46 +246,69 @@ export class PTouchPrinter {
   }
 
   /**
-   * Ask the printer whether it is ready and has the right tape loaded. A
+   * Ask the printer whether it is ready and has the right medium loaded. A
    * printer that has never answered since connecting is given the benefit of
-   * the doubt.
+   * the doubt, but not for tubes: only some models can print them.
    *
-   * @param {number|null} tapeMm - required tape width, null for any
+   * @param {import("./media.js").Media|null} media - null for any
    * @throws if the job must not be sent
    */
-  async #checkReady(tapeMm) {
-    this.#checkModel();
+  async #checkReady(media) {
+    this.#checkModel(media);
     let status;
     try {
       status = await this.query();
     } catch (err) {
       // After a first answer, silence means that something is wrong.
       if (!(err instanceof PrinterError) || this.status) throw err;
+      if (media && isTube(media)) throw err;
       this.#log("warn", "Tape was not checked: the printer did not answer.");
       return;
     }
-    this.#checkModel();
+    this.#checkModel(media);
 
     const errors = blockingErrors(status);
     if (!errors.length && !status.tapeWidthMm) errors.push("no_media");
     if (errors.length) throw new PrinterError("printer_errors", { errors });
-    if (tapeMm !== null && status.tapeWidthMm !== tapeMm) {
+    if (media && status.media?.id !== media.id) {
       throw new PrinterError("wrong_tape", {
-        loaded: status.tapeWidthMm,
-        selected: tapeMm,
+        loaded: status.media?.width ?? status.tapeWidthMm,
+        selected: media.width,
+        loadedMedia: status.media,
+        selectedMedia: media,
       });
     }
   }
 
-  #checkModel() {
-    if (this.model?.support === "incompatible")
-      throw new PrinterError("incompatible", { model: this.model.name });
+  /** @param {import("./media.js").Media|null} media */
+  #checkModel(media) {
+    if (!this.model) return;
+    const model = this.model.name;
+    if (this.model.support === "incompatible")
+      throw new PrinterError("incompatible", { model });
+    if (media && !supportsMedia(this.model, media))
+      throw new PrinterError("unsupported_media", {
+        model,
+        selectedMedia: media,
+      });
   }
 
-  async #sendCut(tapeMm) {
-    this.#log("info", `Sending cut command (${tapeMm} mm tape)…`);
+  /**
+   * What the printer reported as loaded, or else the usual type of the medium.
+   *
+   * @param {import("./media.js").Media} media
+   */
+  #mediaInfo(media) {
+    return this.status?.tapeWidthMm
+      ? this.status.mediaInfo
+      : defaultMediaInfo(media);
+  }
+
+  /** @param {import("./media.js").MediaInfo} mediaInfo */
+  async #sendCut(mediaInfo) {
+    this.#log("info", `Sending cut command (${mediaInfo.width} mm)…`);
     const job = new JobMonitor(this.#serial, this.#log);
-    await job.send(buildCutJob(tapeMm), 0);
+    await job.send(buildCutJob(mediaInfo), 0);
     return job.finish();
   }
 }

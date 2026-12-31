@@ -58,7 +58,9 @@
     "qr_left": "Left",
     "qr_right": "Right",
     "qr_ec": "Error Correction",
-    "qr_placeholder": "URL or text for QR code\u2026"
+    "qr_placeholder": "URL or text for QR code\u2026",
+    "qr_too_small": "too much content for this width, choose a wider medium or a shorter text",
+    "qr_error": "The QR code is left out: {{msg}}"
   },
   "batch": {
     "title": "Batch List",
@@ -100,16 +102,26 @@
     "too_large": "the file is too large",
     "google_timeout": "Google Sheets did not answer in time, please try again"
   },
+  "media": {
+    "title": "Medium",
+    "kind_tze": "TZe tape",
+    "kind_hse2": "Tube 2:1",
+    "kind_hse3": "Tube 3:1",
+    "width": "Width",
+    "name_tze": "TZe tape {{width}}",
+    "name_hse2": "Heat-shrink tube 2:1, {{width}}",
+    "name_hse3": "Heat-shrink tube 3:1, {{width}}"
+  },
   "tape": {
     "title": "Tape & Print",
-    "width": "Tape Width",
     "half_cut": "Half-Cut Between Labels",
     "half_cut_desc": "Partial cut for easy tear-off",
     "chain_print": "Chain Printing",
     "chain_print_desc": "Minimise tape waste between copies",
     "copies": "Copies",
     "copies_dec_aria": "Decrease copies",
-    "copies_inc_aria": "Increase copies"
+    "copies_inc_aria": "Increase copies",
+    "half_cut_tube": "Not possible with heat-shrink tube: the labels come out as one strip"
   },
   "printer": {
     "title": "Printer",
@@ -128,7 +140,8 @@
     "incompatible": "The {{model}} has a different print head (360 dpi) and is not supported. Labels will not print correctly.",
     "no_half_cut": "The {{model}} has no half cutter: labels come out as one strip without cuts between them.",
     "manual_cut": "The {{model}} has no automatic cutter: cut the tape with the lever on the printer.",
-    "tape_width": "The loaded {{width}} mm tape cannot be selected in this app."
+    "unsupported_media": "According to Brother, the {{model}} cannot print this medium: {{media}}.",
+    "unknown_media": "This app does not know the loaded medium: {{media}}."
   },
   "print": {
     "print_btn": "\ud83d\udda8 Print Label",
@@ -158,7 +171,7 @@
     "printed": "Printed \u2713",
     "batch_printed": "Batch printed: {{count}} labels \u2713",
     "print_unconfirmed": "Everything was sent, but the printer did not confirm that it is done.",
-    "wrong_tape": "{{loaded}} mm tape is loaded, but {{selected}} mm is selected",
+    "wrong_tape": "Loaded: {{loaded}}. Selected: {{selected}}.",
     "no_response": "the printer does not answer",
     "connection_lost": "the connection to the printer was lost",
     "write_timeout": "the printer does not accept data. If it hangs, switch it off and on again.",
@@ -177,7 +190,8 @@
     "buffer_full": "buffer full",
     "cover_open": "cover open",
     "overheating": "overheated",
-    "system": "system error"
+    "system": "system error",
+    "incompatible_media": "this cassette does not fit the printer"
   },
   "tape_types": {
     "0x00": "No tape",

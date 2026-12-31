@@ -354,6 +354,7 @@
                         focus:outline-none focus:ring-2 focus:ring-blue-500
                         disabled:opacity-40 disabled:cursor-not-allowed"
                  disabled />
+          <p id="qr-warning" role="status" class="text-xs text-yellow-400 empty:hidden"></p>
         </div>
       </section>
 
@@ -361,30 +362,35 @@
       <section class="card">
         <p class="card-header card-title" data-i18n="tape.title">Tape &amp; Print</p>
 
-        <!-- Tape width -->
+        <!-- Tape or heat-shrink tube -->
         <div class="space-y-2">
-          <p class="text-xs text-zinc-400" data-i18n="tape.width">Tape Width</p>
-          <div class="grid grid-cols-3 gap-2">
+          <p class="text-xs text-zinc-400" data-i18n="media.title">Medium</p>
+          <div class="grid grid-cols-3 gap-2" role="radiogroup"
+               data-i18n-aria="media.title" aria-label="Medium">
             <label class="tape-pill relative">
-              <input type="radio" name="tape-size" value="12" />
-              <span>12 mm</span>
+              <input type="radio" name="media-kind" value="tze" checked />
+              <span data-i18n="media.kind_tze">TZe tape</span>
             </label>
             <label class="tape-pill relative">
-              <input type="radio" name="tape-size" value="18" />
-              <span>18 mm</span>
+              <input type="radio" name="media-kind" value="hse2" />
+              <span data-i18n="media.kind_hse2">Tube 2:1</span>
             </label>
             <label class="tape-pill relative">
-              <input type="radio" name="tape-size" value="24" checked />
-              <span>24 mm</span>
+              <input type="radio" name="media-kind" value="hse3" />
+              <span data-i18n="media.kind_hse3">Tube 3:1</span>
             </label>
           </div>
+          <p class="text-xs text-zinc-400" data-i18n="media.width">Width</p>
+          <!-- filled in by updateMediaUi() -->
+          <div id="media-widths" class="grid grid-cols-3 gap-2" role="radiogroup"
+               data-i18n-aria="media.width" aria-label="Width"></div>
         </div>
 
         <!-- Half-cut toggle -->
         <div class="flex items-start justify-between gap-3">
           <div>
             <p class="text-sm text-zinc-300 leading-tight" data-i18n="tape.half_cut">Half-Cut Between Labels</p>
-            <p class="text-xs text-zinc-600 mt-0.5" data-i18n="tape.half_cut_desc">Partial cut for easy tear-off</p>
+            <p id="half-cut-desc" class="text-xs text-zinc-600 mt-0.5" data-i18n="tape.half_cut_desc">Partial cut for easy tear-off</p>
           </div>
           <label class="flex items-center gap-0 mt-0.5 shrink-0">
             <input id="half-cut" type="checkbox" class="toggle-input sr-only" />

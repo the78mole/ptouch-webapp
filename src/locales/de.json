@@ -58,7 +58,9 @@
     "qr_left": "Links",
     "qr_right": "Rechts",
     "qr_ec": "Fehlerkorrektur",
-    "qr_placeholder": "URL oder Text f\u00fcr QR-Code\u2026"
+    "qr_placeholder": "URL oder Text f\u00fcr QR-Code\u2026",
+    "qr_too_small": "zu viel Inhalt f\u00fcr diese Breite, bitte breiteres Medium oder k\u00fcrzeren Text w\u00e4hlen",
+    "qr_error": "Der QR-Code wird weggelassen: {{msg}}"
   },
   "batch": {
     "title": "Stapelliste",
@@ -100,16 +102,26 @@
     "too_large": "die Datei ist zu gro\u00df",
     "google_timeout": "Google Sheets hat nicht rechtzeitig geantwortet, bitte erneut versuchen"
   },
+  "media": {
+    "title": "Medium",
+    "kind_tze": "TZe-Band",
+    "kind_hse2": "Schlauch 2:1",
+    "kind_hse3": "Schlauch 3:1",
+    "width": "Breite",
+    "name_tze": "TZe-Band {{width}}",
+    "name_hse2": "Schrumpfschlauch 2:1, {{width}}",
+    "name_hse3": "Schrumpfschlauch 3:1, {{width}}"
+  },
   "tape": {
     "title": "Band & Druck",
-    "width": "Bandbreite",
     "half_cut": "Halbschnitt zwischen Etiketten",
     "half_cut_desc": "Teildurchschnitt f\u00fcr leichtes Abrei\u00dfen",
     "chain_print": "Kettendruck",
     "chain_print_desc": "Bandverschwendung zwischen Kopien minimieren",
     "copies": "Kopien",
     "copies_dec_aria": "Kopien verringern",
-    "copies_inc_aria": "Kopien erh\u00f6hen"
+    "copies_inc_aria": "Kopien erh\u00f6hen",
+    "half_cut_tube": "Bei Schrumpfschlauch nicht m\u00f6glich: Die Etiketten kommen als ein Streifen heraus"
   },
   "printer": {
     "title": "Drucker",
@@ -128,7 +140,8 @@
     "incompatible": "{{model}}: anderer Druckkopf (360 dpi), nicht unterst\u00fctzt. Etiketten werden nicht korrekt gedruckt.",
     "no_half_cut": "Der {{model}} hat keinen Halbschneider: Die Etiketten kommen als ein Streifen ohne Schnitte dazwischen heraus.",
     "manual_cut": "Der {{model}} hat keinen automatischen Schneider: Das Band mit dem Hebel am Drucker abschneiden.",
-    "tape_width": "Das eingelegte {{width}}-mm-Band ist in dieser App nicht ausw\u00e4hlbar."
+    "unsupported_media": "Laut Brother kann der {{model}} dieses Medium nicht bedrucken: {{media}}.",
+    "unknown_media": "Diese App kennt das eingelegte Medium nicht: {{media}}."
   },
   "print": {
     "print_btn": "\ud83d\udda8 Etikett drucken",
@@ -158,7 +171,7 @@
     "printed": "Gedruckt \u2713",
     "batch_printed": "Stapel gedruckt: {{count}} Etiketten \u2713",
     "print_unconfirmed": "Alles gesendet, aber der Drucker hat nicht best\u00e4tigt, dass er fertig ist.",
-    "wrong_tape": "Eingelegt ist {{loaded}}-mm-Band, ausgew\u00e4hlt sind {{selected}} mm",
+    "wrong_tape": "Eingelegt: {{loaded}}. Ausgew\u00e4hlt: {{selected}}.",
     "no_response": "der Drucker antwortet nicht",
     "connection_lost": "die Verbindung zum Drucker ist abgebrochen",
     "write_timeout": "der Drucker nimmt keine Daten an. Falls er h\u00e4ngt, bitte aus- und wieder einschalten.",
@@ -177,7 +190,8 @@
     "buffer_full": "Puffer voll",
     "cover_open": "Abdeckung offen",
     "overheating": "\u00fcberhitzt",
-    "system": "Systemfehler"
+    "system": "Systemfehler",
+    "incompatible_media": "diese Kassette passt nicht zum Drucker"
   },
   "tape_types": {
     "0x00": "Kein Band",

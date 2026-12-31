@@ -58,7 +58,9 @@
     "qr_left": "Z lewej",
     "qr_right": "Z prawej",
     "qr_ec": "Korekcja b\u0142\u0119d\u00f3w",
-    "qr_placeholder": "Adres URL lub tekst kodu QR\u2026"
+    "qr_placeholder": "Adres URL lub tekst kodu QR\u2026",
+    "qr_too_small": "za du\u017co tre\u015bci na t\u0119 szeroko\u015b\u0107, wybierz szerszy materia\u0142 lub kr\u00f3tszy tekst",
+    "qr_error": "Kod QR zosta\u0142 pomini\u0119ty: {{msg}}"
   },
   "batch": {
     "title": "Lista etykiet",
@@ -100,16 +102,26 @@
     "too_large": "plik jest za du\u017cy",
     "google_timeout": "Arkusze Google nie odpowiedzia\u0142y na czas, spr\u00f3buj ponownie"
   },
+  "media": {
+    "title": "Materia\u0142",
+    "kind_tze": "Ta\u015bma TZe",
+    "kind_hse2": "Rurka 2:1",
+    "kind_hse3": "Rurka 3:1",
+    "width": "Szeroko\u015b\u0107",
+    "name_tze": "Ta\u015bma TZe {{width}}",
+    "name_hse2": "Rurka termokurczliwa 2:1, {{width}}",
+    "name_hse3": "Rurka termokurczliwa 3:1, {{width}}"
+  },
   "tape": {
     "title": "Ta\u015bma i druk",
-    "width": "Szeroko\u015b\u0107 ta\u015bmy",
     "half_cut": "P\u00f3\u0142przeci\u0119cie mi\u0119dzy etykietami",
     "half_cut_desc": "Nacina etykiet\u0119, ale nie podk\u0142ad, \u017ceby \u0142atwo j\u0105 odklei\u0107",
     "chain_print": "Drukowanie \u0142a\u0144cuchowe",
     "chain_print_desc": "Mniejsze zu\u017cycie ta\u015bmy mi\u0119dzy kopiami",
     "copies": "Kopie",
     "copies_dec_aria": "Mniej kopii",
-    "copies_inc_aria": "Wi\u0119cej kopii"
+    "copies_inc_aria": "Wi\u0119cej kopii",
+    "half_cut_tube": "Niemo\u017cliwe na rurce termokurczliwej: etykiety wyjd\u0105 jako jeden pasek"
   },
   "printer": {
     "title": "Drukarka",
@@ -128,7 +140,8 @@
     "incompatible": "{{model}}: inna g\u0142owica drukuj\u0105ca (360 dpi), model nieobs\u0142ugiwany. Etykiety nie wydrukuj\u0105 si\u0119 poprawnie.",
     "no_half_cut": "{{model}} nie ma funkcji p\u00f3\u0142przeci\u0119cia: etykiety wyjd\u0105 jako jeden pasek bez naci\u0119\u0107 mi\u0119dzy nimi.",
     "manual_cut": "{{model}} nie ma automatycznego no\u017ca: odetnij ta\u015bm\u0119 d\u017awigni\u0105 na drukarce.",
-    "tape_width": "W\u0142o\u017conej ta\u015bmy {{width}} mm nie mo\u017cna wybra\u0107 w tej aplikacji."
+    "unsupported_media": "Wed\u0142ug Brother {{model}} nie drukuje na tym materiale: {{media}}.",
+    "unknown_media": "Aplikacja nie zna w\u0142o\u017conego materia\u0142u: {{media}}."
   },
   "print": {
     "print_btn": "\ud83d\udda8 Drukuj etykiet\u0119",
@@ -158,7 +171,7 @@
     "printed": "Wydrukowano \u2713",
     "batch_printed": "Lista wydrukowana, etykiety: {{count}} \u2713",
     "print_unconfirmed": "Wszystko wys\u0142ano, ale drukarka nie potwierdzi\u0142a zako\u0144czenia druku.",
-    "wrong_tape": "W\u0142o\u017cona jest ta\u015bma {{loaded}} mm, a wybrano {{selected}} mm",
+    "wrong_tape": "W\u0142o\u017cono: {{loaded}}. Wybrano: {{selected}}.",
     "no_response": "drukarka nie odpowiada",
     "connection_lost": "utracono po\u0142\u0105czenie z drukark\u0105",
     "write_timeout": "drukarka nie przyjmuje danych. Je\u015bli si\u0119 zawiesi\u0142a, wy\u0142\u0105cz j\u0105 i w\u0142\u0105cz ponownie.",
@@ -177,7 +190,8 @@
     "buffer_full": "pe\u0142ny bufor",
     "cover_open": "otwarta pokrywa",
     "overheating": "przegrzanie",
-    "system": "b\u0142\u0105d systemu"
+    "system": "b\u0142\u0105d systemu",
+    "incompatible_media": "ta kaseta nie pasuje do drukarki"
   },
   "tape_types": {
     "0x00": "Brak ta\u015bmy",

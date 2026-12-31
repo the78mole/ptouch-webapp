@@ -12,7 +12,7 @@
  *   1. 100×0x00 + ESC @       (invalidation + reset, once per job)
  *   2. ESC i a 0x01           (raster mode)
  *   3. ESC i ! 0x00           (report progress and errors, once per job)
- *   4. ESC i z …              (print information, n9=0x02 on every label)
+ *   4. ESC i z …              (medium and length, n9=0x02 on every label)
  *   5. ESC i M 0x00           (auto cut off, so labels are not cut apart)
  *   6. ESC i d n1 n2          (margin)
  *   7. M 0x00                 (no compression)
@@ -30,6 +30,8 @@
  *   Bit packing matches libptouch reference:
  *     rasterline[(16-1)-(pixel/8)] |= 1 << (pixel % 8)   (LSB-first, reverse-indexed)
  */
+
+import { defaultMediaInfo, reportedMedia } from "./media.js";
 
 /** Native print resolution in dots-per-inch */
 const PRINT_DPI = 180;
@@ -57,24 +59,8 @@ export const tapeLength = (widthDots) => widthDots + 2 * MARGIN_DOTS;
  */
 export const MIN_RASTER_LINES = 34;
 
-/**
- * Tape configurations keyed by width in mm.
- *
- * Print area in dots at 180 DPI for TZe tapes, see [1].
- * The print head is always 128 dots wide; narrower tapes are centred.
- * The pixel offset is computed dynamically: offsetDots = (128 - dots) / 2.
- *
- * `dots` — printable dots for this tape width at 180 DPI
- *
- * @type {Record<number, { dots: number }>}
- */
-export const TAPE_CONFIG = {
-  24: { dots: 128 },
-  18: { dots: 112 },
-  12: { dots: 70 },
-  9: { dots: 50 },
-  6: { dots: 32 },
-};
+/** Width of the print head in dots; narrower media are centred on it */
+const HEAD_DOTS = 128;
 
 // ─── Low-level command builders ──────────────────────────────────────────────
 
@@ -92,27 +78,30 @@ export function buildRasterMode() {
 }
 
 /**
- * ESC i z — print information command (13 bytes), FLAG_USE_INFO_CMD.
+ * ESC i z — print information command (13 bytes).
  *
- * Format verified against ptouch_info_cmd() in libptouch.c:
- *   cmd[3..4] = 0x00 0x00  (PI flags, unused)
- *   cmd[5]    = tape width in mm
+ *   cmd[3]    = 0x86: media type (0x02) and width (0x04) are valid, printer
+ *               recovery on (0x80). The printer reports an error if another
+ *               medium is loaded.
+ *   cmd[4]    = media type, as in byte 11 of the status
+ *   cmd[5]    = media width in whole mm
  *   cmd[6]    = 0x00 (label height, 0 = continuous)
  *   cmd[7..10]= raster line count (32-bit little-endian)
- *   cmd[11]   = 0x02  (required for FLAG_D460BT_MAGIC devices like PT-E560BT)
+ *   cmd[11]   = 0x02  (required for FLAG_D460BT_MAGIC devices like PT-E560BT,
+ *               see ptouch_info_cmd() in libptouch.c)
  *   cmd[12]   = 0x00
  *
- * @param {number} tapeMm      - tape width in mm
+ * @param {import("./media.js").MediaInfo} mediaInfo
  * @param {number} rasterLines - total number of raster lines to follow
  */
-export function buildMediaCommand(tapeMm, rasterLines) {
+export function buildMediaCommand({ code, width }, rasterLines) {
   return new Uint8Array([
     0x1b,
     0x69,
     0x7a,
-    0x00,
-    0x00, // PI flags (unused)
-    tapeMm, // tape width in mm
+    0x86,
+    code,
+    width,
     0x00, // label height (0 = continuous)
     rasterLines & 0xff,
     (rasterLines >> 8) & 0xff,
@@ -205,18 +194,15 @@ export function buildEject() {
  * Bit packing matches libptouch reference (rasterline_setpixel):
  *   rasterline[(16-1)-(pixel/8)] |= 1 << (pixel % 8)   LSB-first, reverse-indexed
  *
- * The print head is 128 dots wide; narrower tapes are centred:
+ * Media narrower than the print head are centred on it:
  *   offsetDots = Math.floor((128 - tapeDots) / 2)
  *
- * @param {HTMLCanvasElement} canvas
- * @param {number} tapeMm - tape width in mm (must exist in TAPE_CONFIG)
+ * @param {HTMLCanvasElement|OffscreenCanvas} canvas
+ * @param {number} tapeDots - print area of the medium
  * @returns {Uint8Array[]}
  */
-export function canvasToRasterLines(canvas, tapeMm) {
-  const cfg = TAPE_CONFIG[tapeMm] ?? TAPE_CONFIG[24];
-  const tapeDots = cfg.dots;
-  const HEAD_BYTES = 16;
-  const HEAD_DOTS = 128;
+export function canvasToRasterLines(canvas, tapeDots) {
+  const HEAD_BYTES = HEAD_DOTS / 8;
   // Centred offset within the 128-dot print head (pixel units, not bytes)
   const offsetDots = Math.floor((HEAD_DOTS - tapeDots) / 2);
 
@@ -279,22 +265,32 @@ function concatBytes(parts) {
  * the buffers must be sent in order.
  *
  * Labels within the series are never fully cut apart: they are separated by
- * a half-cut, or not at all when `halfCut` is off.
+ * a half-cut, or not at all when `halfCut` is off. Labels that are too short
+ * for the printer are extended with blank lines.
  *
- * @param {{ canvas: HTMLCanvasElement, copies: number }[]} labels
+ * @param {{ canvas: HTMLCanvasElement|OffscreenCanvas, copies: number }[]} labels
  * @param {object}  settings
- * @param {number}  settings.tapeMm  - tape width in mm (12 | 18 | 24)
- * @param {boolean} settings.halfCut - insert a half-cut between labels
- * @param {boolean} settings.chain   - keep chain mode open (no final full-cut)
+ * @param {import("./media.js").Media} settings.media
+ * @param {import("./media.js").MediaInfo} [settings.mediaInfo] - as reported
+ *   by the printer
+ * @param {boolean} [settings.halfCut] - insert a half-cut between labels
+ * @param {boolean} [settings.chain] - keep chain mode open (no final full-cut)
  * @returns {Generator<Uint8Array>}
  */
 export function* buildSeries(labels, settings) {
-  const { tapeMm = 24, halfCut = false, chain = false } = settings;
+  const {
+    media,
+    mediaInfo = defaultMediaInfo(media),
+    halfCut = false,
+    chain = false,
+  } = settings;
   const total = labels.reduce((sum, l) => sum + l.copies, 0);
   let printed = 0;
 
   for (const { canvas, copies } of labels) {
-    const rasterLines = canvasToRasterLines(canvas, tapeMm);
+    const rasterLines = canvasToRasterLines(canvas, media.dots);
+    while (rasterLines.length < MIN_RASTER_LINES)
+      rasterLines.push(new Uint8Array(HEAD_DOTS / 8));
 
     for (let copy = 0; copy < copies; copy++) {
       const isFirst = printed === 0;
@@ -306,7 +302,7 @@ export function* buildSeries(labels, settings) {
 
       parts.push(buildRasterMode());
       if (isFirst) parts.push(buildNotificationsOn());
-      parts.push(buildMediaCommand(tapeMm, rasterLines.length));
+      parts.push(buildMediaCommand(mediaInfo, rasterLines.length));
       parts.push(buildAutoCutOff());
       parts.push(buildMarginCommand(MARGIN_DOTS));
       parts.push(buildNoCompression());
@@ -391,6 +387,9 @@ export function blockingErrors(status) {
   return status.errors.filter((name) => name !== "weak_batteries");
 }
 
+/** Media type of a cassette the printer cannot use */
+const INCOMPATIBLE_MEDIA = 0xff;
+
 /** Error flags as [status byte, mask, name]; texts are in the locale files */
 const ERROR_FLAGS = [
   [8, 0x01, "no_media"],
@@ -432,21 +431,28 @@ const hex = (byte) => `0x${byte.toString(16).padStart(2, "0")}`;
  *   modelCode:   number,
  *   battery:     { level: number|null, ac: boolean }|null,
  *   tapeWidthMm: number,
+ *   media:       import("./media.js").Media|null,
+ *   mediaInfo:   import("./media.js").MediaInfo,
  *   mediaType:   string,
  *   tapeColor:   string,
  *   errors:      string[],
  * }}
  */
 export function parseStatusResponse(bytes) {
+  const errors = ERROR_FLAGS.filter(([i, mask]) => bytes[i] & mask).map(
+    ([, , name]) => name,
+  );
+  if (bytes[11] === INCOMPATIBLE_MEDIA) errors.push("incompatible_media");
+
   return {
     modelCode: bytes[4],
     battery: parseBattery(bytes[6]),
     tapeWidthMm: bytes[10],
+    media: reportedMedia(bytes[11], bytes[10]),
+    mediaInfo: { code: bytes[11], width: bytes[10] },
     mediaType: hex(bytes[11]),
     tapeColor: hex(bytes[24]),
-    errors: ERROR_FLAGS.filter(([i, mask]) => bytes[i] & mask).map(
-      ([, , name]) => name,
-    ),
+    errors,
   };
 }
 
@@ -456,16 +462,16 @@ export function parseStatusResponse(bytes) {
  * Can be used both to finalise a chain-print series and to do a standalone
  * cut at any time.
  *
- * @param {number} [tapeMm=24] - tape width in mm
+ * @param {import("./media.js").MediaInfo} mediaInfo
  * @returns {Uint8Array}
  */
-export function buildCutJob(tapeMm = 24) {
+export function buildCutJob(mediaInfo) {
   const blankLine = buildRasterLine(new Uint8Array(16));
   return concatBytes([
     buildInvalidation(),
     buildRasterMode(),
     buildNotificationsOn(),
-    buildMediaCommand(tapeMm, MIN_RASTER_LINES),
+    buildMediaCommand(mediaInfo, MIN_RASTER_LINES),
     buildAutoCutOn(),
     buildMarginCommand(MARGIN_DOTS),
     buildNoCompression(),

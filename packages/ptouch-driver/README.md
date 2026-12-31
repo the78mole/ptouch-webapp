@@ -17,24 +17,25 @@ npm install ptouch-driver
 TypeScript types are included.
 
 ```js
-import { PTouchPrinter, PrinterError, TAPE_CONFIG } from "ptouch-driver";
+import { PTouchPrinter, PrinterError, findMedia } from "ptouch-driver";
 
 const printer = new PTouchPrinter();
 printer.onStatusChange = (status) => console.log(status);
 
 // In a click handler, because the browser requires a user gesture:
 await printer.connect("usb"); // or "serial" for Bluetooth
-const { tapeWidthMm, battery, errors } = await printer.query();
+const { media, battery, errors } = await printer.query();
+// media: what is loaded, or choose it yourself, e.g. findMedia("hse3", 5.2)
 
-// Width: length of the label in dots (180 dpi), height: dots of the tape
+// Width: length of the label in dots (180 dpi), height: dots of the medium
 const canvas = document.createElement("canvas");
 canvas.width = 200;
-canvas.height = TAPE_CONFIG[tapeWidthMm].dots;
+canvas.height = media.dots;
 // … draw black on white …
 
 try {
   const { confirmed } = await printer.print([{ canvas, copies: 2 }], {
-    tapeMm: tapeWidthMm,
+    media,
     halfCut: true,
   });
 } catch (err) {
@@ -47,22 +48,44 @@ try {
 | `connect(kind)` / `disconnect()` | Open the browser's picker for `"serial"` or `"usb"`          |
 | `query()`                        | Read model, battery, tape and errors                         |
 | `print(labels, settings)`        | Check the printer, print one strip and wait until it is done |
-| `cut(tapeMm)`                    | Feed and cut the tape                                        |
+| `cut(media)`                     | Feed and cut the tape                                        |
 | `model`, `status`                | What `query()` found out last                                |
 | `onStatusChange`, `onUpdate`     | Called on connect and disconnect, and after each query       |
 | `setLogger(fn)`                  | Receive log messages as `fn(level, ...texts)`                |
 
+Instead of `media`, `print()` and `cut()` also accept the width of a TZe tape:
+`tapeMm: 12` and `cut(12)`.
+
 `print()` also takes `chain` (leave the strip uncut), `onProgress` and
 `shouldStop`; see [`src/printer.js`](src/printer.js).
 
+### Tapes and Tubes
+
+The width alone does not identify a medium: 9 mm exists as tape and as tube.
+`MEDIA` lists all of them as `{ id, kind, width, dots }`, `findMedia(kind,
+width)` returns the closest one of a kind, and `supportsMedia(printer.model,
+media)` tells whether Brother lists it for the model.
+
+| `kind` | Medium                   | Width in mm: print area in dots                  |
+| ------ | ------------------------ | ------------------------------------------------ |
+| `tze`  | TZe tape                 | 3.5: 24, 6: 32, 9: 50, 12: 70, 18: 112, 24: 128  |
+| `hse2` | HSe heat-shrink tube 2:1 | 5.8: 28, 8.8: 48, 11.7: 66, 17.7: 106, 23.6: 128 |
+| `hse3` | HSe heat-shrink tube 3:1 | 5.2: 26, 9: 50, 11.2: 64, 21: 112 (guide values) |
+
+The guide values are derived from the width of the tube. Brother's reference
+lists 20, 44, 50 and 120 dots instead.
+
+`print()` refuses to print if the loaded medium differs in kind or width.
+Heat-shrink tubes cannot be half cut, so `halfCut` is ignored for them.
+
 ### Errors
 
-| Class                 | Meaning                                                                                      |
-| --------------------- | -------------------------------------------------------------------------------------------- |
-| `PrinterError`        | `code` is `incompatible`, `printer_errors`, `wrong_tape` or `no_response`, more in `details` |
-| `PortOpenError`       | The selected device cannot be opened, `kind` is `"serial"` or `"usb"`                        |
-| `ConnectionLostError` | The connection broke                                                                         |
-| `WriteTimeoutError`   | The printer stopped accepting data                                                           |
+| Class                 | Meaning                                                                                                           |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `PrinterError`        | `code` is `incompatible`, `printer_errors`, `unsupported_media`, `wrong_tape` or `no_response`, more in `details` |
+| `PortOpenError`       | The selected device cannot be opened, `kind` is `"serial"` or `"usb"`                                             |
+| `ConnectionLostError` | The connection broke                                                                                              |
+| `WriteTimeoutError`   | The printer stopped accepting data                                                                                |
 
 If the user cancels the picker, `connect()` throws the browser's
 `NotFoundError`.
@@ -78,18 +101,10 @@ If the user cancels the picker, `connect()` throws the browser's
 
 ## Protocol
 
-### Tape Configuration
+### Print Area
 
-Print areas from Brother's raster command reference. The print head is always
-128 dots wide; narrower tapes are **centred** automatically.
-
-| Width | Printable Dots | Offset (dots) | Bytes / Line |
-| ----- | -------------- | ------------- | ------------ |
-| 24 mm | 128            | 0             | 16           |
-| 18 mm | 112            | 8             | 16           |
-| 12 mm | 70             | 29            | 16           |
-| 9 mm  | 50             | 39            | 16           |
-| 6 mm  | 32             | 48            | 16           |
+A raster line always has 16 bytes for the 128 dots of the print head. Narrower
+media are **centred** on it, e.g. 12 mm tape with 70 dots starts at dot 29.
 
 ### Print Job Pipeline (PT-E560BT / D460BT)
 
@@ -98,7 +113,8 @@ buildInvalidation()          100 × 0x00 + ESC @  — reset printer
   buildNotificationsOn()     1B 69 21 00     — report progress and errors
   per label:
   buildRasterMode()          1B 69 61 01     — raster mode
-  buildMediaCommand(mm, n)   1B 69 7A …      — media info (n9 = 0x02)
+  buildMediaCommand(m, n)    1B 69 7A 86 …   — media type, width, length
+                                               (n9 = 0x02)
   buildAutoCutOff()          1B 69 4D 00     — no full cut between labels
   buildMarginCommand(14)     1B 69 64 0E 00  — 2 mm margin
   buildNoCompression()       4D 00
@@ -120,6 +136,10 @@ Bit packing (LSB-first, matches libptouch rasterline_setpixel):
   bitIndex  = pixel & 7                           ← LSB-first
   line[byteIndex] |= 1 << bitIndex
 ```
+
+## Tests
+
+`npm test` checks the generated bytes and the status decoding without a printer.
 
 ## Releasing
 

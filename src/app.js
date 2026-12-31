@@ -13,7 +13,10 @@ import {
   ConnectionLostError,
   WriteTimeoutError,
   PortOpenError,
-  TAPE_CONFIG,
+  MEDIA,
+  findMedia,
+  isTube,
+  supportsMedia,
   dotsToMm,
   tapeLength,
 } from "ptouch-driver";
@@ -102,12 +105,18 @@ const boldToggle = /** @type {HTMLInputElement}   */ (
   document.getElementById("bold-toggle")
 );
 
-const tapePills = /** @type {NodeListOf<HTMLInputElement>} */ (
-  document.querySelectorAll('input[name="tape-size"]')
+const kindPills = /** @type {NodeListOf<HTMLInputElement>} */ (
+  document.querySelectorAll('input[name="media-kind"]')
+);
+const mediaWidthsEl = /** @type {HTMLDivElement}    */ (
+  document.getElementById("media-widths")
 );
 
 const halfCutInput = /** @type {HTMLInputElement}   */ (
   document.getElementById("half-cut")
+);
+const halfCutDesc = /** @type {HTMLParagraphElement} */ (
+  document.getElementById("half-cut-desc")
 );
 const chainInput = /** @type {HTMLInputElement}   */ (
   document.getElementById("chain-print")
@@ -194,15 +203,19 @@ const renderCanvas = /** @type {HTMLCanvasElement}  */ (
 const scaleInfoEl = /** @type {HTMLSpanElement} */ (
   document.getElementById("scale-info")
 );
+const qrWarningEl = /** @type {HTMLParagraphElement} */ (
+  document.getElementById("qr-warning")
+);
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function selectedTapeMm() {
-  for (const pill of tapePills) {
-    if (pill.checked) return parseInt(pill.value, 10);
-  }
-  return 24;
-}
+/** The selected tape or tube. */
+let media = findMedia("tze", 24);
+
+const widthText = ({ width }) => `${width.toLocaleString(getLocale())} mm`;
+
+/** @returns {string} e.g. "Heat-shrink tube 2:1, 5.8 mm" */
+const mediaName = (m) => t(`media.name_${m.kind}`, { width: widthText(m) });
 
 function isBatchMode() {
   return document.querySelector('input[name="mode"]:checked').value === "batch";
@@ -383,6 +396,10 @@ function selectedQrEc() {
  * @returns {Promise<HTMLCanvasElement>}
  */
 async function makeQrCanvas(content, size, errorCorrectionLevel = "M") {
+  // Every module needs at least one dot, otherwise the code is not readable.
+  const { modules } = QRCode.create(content, { errorCorrectionLevel });
+  if (modules.size > size) throw new Error(t("label.qr_too_small"));
+
   const c = document.createElement("canvas");
   await QRCode.toCanvas(c, content, {
     width: size,
@@ -404,7 +421,7 @@ const QR_MARGIN_FRAC = 0.075;
  * @property {string}  qrEc     - 'L' | 'M' | 'Q' | 'H'
  * @property {number}  fontSize
  * @property {boolean} bold
- * @property {number}  tapeMm
+ * @property {import("ptouch-driver").Media} media
  */
 
 /**
@@ -422,7 +439,7 @@ function labelSpec(text, qr) {
     qrEc: selectedQrEc(),
     fontSize: Math.max(8, parseInt(fontSizeInput.value, 10)),
     bold: boldToggle.checked,
-    tapeMm: selectedTapeMm(),
+    media,
   };
 }
 
@@ -439,7 +456,7 @@ const measureCtx = document.createElement("canvas").getContext("2d");
 
 /** Compute label dimensions (in dots) without drawing anything. */
 function layoutLabel(spec) {
-  const tapeDots = (TAPE_CONFIG[spec.tapeMm] ?? TAPE_CONFIG[24]).dots;
+  const tapeDots = spec.media.dots;
   const font = `${spec.bold ? "bold " : ""}${spec.fontSize}px sans-serif`;
   const lines = spec.text.split("\n");
   measureCtx.font = font;
@@ -517,10 +534,11 @@ async function drawLabel(spec) {
 }
 
 /** Like drawLabel(), but leaves out a QR code that cannot be generated. */
-async function drawLabelLenient(spec) {
+async function drawLabelLenient(spec, onQrError = () => {}) {
   try {
     return await drawLabel(spec);
-  } catch {
+  } catch (err) {
+    onQrError(err);
     return drawLabel({ ...spec, qr: "" });
   }
 }
@@ -531,12 +549,16 @@ let renderSeq = 0;
 async function renderLabel() {
   const seq = ++renderSeq;
   const spec = currentSpec();
-  const label = await drawLabelLenient(spec);
+  let qrError = "";
+  const label = await drawLabelLenient(spec, (err) => {
+    qrError = t("label.qr_error", { msg: err.message });
+  });
   if (seq !== renderSeq) return; // superseded by a newer render
+  qrWarningEl.textContent = qrError;
 
   // ── Update dimension display ──
   if (scaleInfoEl) {
-    scaleInfoEl.textContent = `${dotsToMm(tapeLength(label.width))}\u2009×\u2009${spec.tapeMm}\u2009mm`;
+    scaleInfoEl.textContent = `${dotsToMm(tapeLength(label.width))} mm · ${mediaName(spec.media)}`;
   }
 
   renderCanvas.width = label.width;
@@ -574,14 +596,13 @@ function updatePreview() {
 const SETTINGS_KEY = "ptouch_settings";
 
 function saveSettings() {
-  const checkedPill = document.querySelector('input[name="tape-size"]:checked');
   const checkedQr = document.querySelector('input[name="qr-pos"]:checked');
   const settings = {
     mode: isBatchMode() ? "batch" : "single",
     text: labelTextarea.value,
     fontSize: fontSizeInput.value,
     bold: boldToggle.checked,
-    tape: checkedPill?.value ?? "24",
+    media: media.id,
     halfCut: halfCutInput.checked,
     chain: chainInput.checked,
     copies: copiesInput.value,
@@ -615,11 +636,9 @@ function loadSettings() {
     fontSizeLabel.textContent = `${settings.fontSize}px`;
   }
   if (settings.bold !== undefined) boldToggle.checked = settings.bold;
-  if (settings.tape !== undefined) {
-    for (const pill of tapePills) {
-      pill.checked = pill.value === String(settings.tape);
-    }
-  }
+  // Older versions saved the width of the tape as `tape`.
+  const mediaId = settings.media ?? `tze-${settings.tape}`;
+  media = MEDIA.find((m) => m.id === mediaId) ?? media;
   if (settings.halfCut !== undefined) halfCutInput.checked = settings.halfCut;
   if (settings.chain !== undefined) chainInput.checked = settings.chain;
   if (settings.copies !== undefined)
@@ -836,12 +855,22 @@ boldToggle.addEventListener("change", () => {
   scheduleRender();
 });
 
-for (const pill of tapePills) {
+for (const pill of kindPills) {
   pill.addEventListener("change", () => {
-    saveSettings();
-    scheduleRender();
+    // Keep about the same width.
+    const [closest] = MEDIA.filter(
+      (m) => m.kind === pill.value && isOffered(m),
+    ).sort(
+      (a, b) =>
+        Math.abs(a.width - media.width) - Math.abs(b.width - media.width),
+    );
+    selectMedia(closest);
   });
 }
+
+mediaWidthsEl.addEventListener("change", (event) => {
+  selectMedia(MEDIA.find((m) => m.id === event.target.value));
+});
 
 copiesMinus.addEventListener("click", () => {
   copiesInput.value = String(clampCopies(parseInt(copiesInput.value, 10) - 1));
@@ -914,8 +943,15 @@ function jobErrorText(err) {
   switch (err.code) {
     case "incompatible":
       return t("printer.incompatible", err.details);
+    case "unsupported_media":
+      return unsupportedMediaText(err.details.model, err.details.selectedMedia);
     case "wrong_tape":
-      return t("toast.wrong_tape", err.details);
+      return t("toast.wrong_tape", {
+        loaded: err.details.loadedMedia
+          ? mediaName(err.details.loadedMedia)
+          : tapeText(printer.status),
+        selected: mediaName(err.details.selectedMedia),
+      });
     case "printer_errors":
       return errorText(err.details.errors);
     default:
@@ -935,14 +971,14 @@ function updatePrintButtonText() {
     : t("print.print_btn");
 }
 
-/** The saved choice is kept, but ignored on printers without half cutter. */
+/** The saved choice is kept, but ignored where half cuts are not possible. */
 function useHalfCut() {
   return halfCutInput.checked && !halfCutInput.disabled;
 }
 
 function jobSettings() {
   return {
-    tapeMm: selectedTapeMm(),
+    media,
     halfCut: useHalfCut(),
     chain: chainInput.checked,
   };
@@ -1034,6 +1070,75 @@ stopBtn.addEventListener("click", () => {
   stopBtn.disabled = true;
 });
 
+// ─── Medium ───────────────────────────────────────────────────────────────────
+
+/**
+ * Whether to offer a medium. Tubes are only offered if the connected printer
+ * can use them. Without a printer everything is, to design labels in advance.
+ */
+function isOffered(m) {
+  if (!isTube(m) || _connectionStatus !== "connected" || !printerChecked)
+    return true;
+  if (printer.model) return supportsMedia(printer.model, m);
+  return printer.status?.media?.kind === m.kind;
+}
+
+/** @param {import("ptouch-driver").Media} selected */
+function selectMedia(selected) {
+  media = selected;
+  updateMediaUi();
+  saveSettings();
+  scheduleRender();
+}
+
+/** Show the media that are offered, and the selected one. */
+function updateMediaUi() {
+  if (!isOffered(media)) {
+    media = findMedia("tze", media.width);
+    scheduleRender();
+  }
+
+  const offered = MEDIA.filter(isOffered);
+  for (const pill of kindPills) {
+    pill.checked = pill.value === media.kind;
+    pill.parentElement.classList.toggle(
+      "hidden",
+      !offered.some((m) => m.kind === pill.value),
+    );
+  }
+
+  const widths = offered.filter((m) => m.kind === media.kind);
+  const key = [getLocale(), ...widths.map((m) => m.id)].join();
+  // Keep the elements where possible, so that they keep the keyboard focus.
+  if (mediaWidthsEl.dataset.key !== key) {
+    mediaWidthsEl.dataset.key = key;
+    mediaWidthsEl.replaceChildren(
+      ...widths.map((m) => {
+        const label = document.createElement("label");
+        label.className = "tape-pill relative";
+        const input = document.createElement("input");
+        input.type = "radio";
+        input.name = "media";
+        input.value = m.id;
+        const text = document.createElement("span");
+        text.textContent = widthText(m);
+        label.append(input, text);
+        return label;
+      }),
+    );
+  }
+  for (const input of mediaWidthsEl.querySelectorAll("input"))
+    input.checked = input.value === media.id;
+
+  const tube = isTube(media);
+  halfCutInput.disabled = tube || printer.model?.halfCut === false;
+  halfCutDesc.dataset.i18n = tube ? "tape.half_cut_tube" : "tape.half_cut_desc";
+  halfCutDesc.textContent = t(halfCutDesc.dataset.i18n);
+}
+
+const unsupportedMediaText = (model, m) =>
+  t("printer.unsupported_media", { model, media: mediaName(m) });
+
 // ─── Query tape info ──────────────────────────────────────────────────────────
 
 /** Show what is known about the connected printer. */
@@ -1051,7 +1156,7 @@ function updatePrinterUi() {
   tapeInfoEl.textContent = status ? tapeText(status) : "–";
   printerCutterEl.textContent = cutterText(model);
 
-  halfCutInput.disabled = model?.halfCut === false;
+  updateMediaUi();
 
   const notes = connected && printerChecked ? printerNotes() : [];
   printerNotesEl.replaceChildren(
@@ -1076,10 +1181,11 @@ function batteryText(battery) {
   return `${battery.level ? "🔋" : "🪫"} ${battery.level}/4${battery.ac ? " ⚡" : ""}`;
 }
 
-function tapeText({ tapeWidthMm, mediaType, tapeColor }) {
+function tapeText({ tapeWidthMm, media, mediaType, tapeColor }) {
   const type = tOr(`tape_types.${mediaType}`, mediaType);
   const color = tOr(`tape_colors.${tapeColor}`, tapeColor);
-  return tapeWidthMm ? `${tapeWidthMm} mm • ${type} • ${color}` : type;
+  const width = media ? widthText(media) : `${tapeWidthMm} mm`;
+  return tapeWidthMm ? `${width} • ${type} • ${color}` : type;
 }
 
 const errorText = (errors) =>
@@ -1103,9 +1209,10 @@ function printerNotes() {
     if (!model.autoCut)
       notes.push(t("printer.manual_cut", { model: model.name }));
   }
-  const width = status?.tapeWidthMm;
-  if (width && ![...tapePills].some((p) => p.value === String(width))) {
-    notes.push(t("printer.tape_width", { width }));
+  if (status?.media && !isOffered(status.media)) {
+    notes.push(unsupportedMediaText(model.name, status.media));
+  } else if (status?.tapeWidthMm && !status.media) {
+    notes.push(t("printer.unknown_media", { media: tapeText(status) }));
   }
   return notes;
 }
@@ -1125,13 +1232,8 @@ async function queryPrinter() {
       );
     }
 
-    // Select the loaded tape width
-    for (const pill of tapePills) {
-      if (pill.value === String(status.tapeWidthMm)) {
-        pill.checked = true;
-        saveSettings();
-      }
-    }
+    printerChecked = true;
+    if (status.media && isOffered(status.media)) selectMedia(status.media);
   } finally {
     querying = false;
     printerChecked = true;
@@ -1168,7 +1270,7 @@ cutBtn.addEventListener("click", async () => {
   updateActionButtons();
   connectBtn.disabled = true;
   try {
-    showJobResult(await printer.cut(selectedTapeMm()), t("toast.cut_sent"));
+    showJobResult(await printer.cut(media), t("toast.cut_sent"));
   } catch (err) {
     log("error", "Cut failed:", jobErrorText(err));
     showToast(t("toast.cut_error", { msg: jobErrorText(err) }), "error");

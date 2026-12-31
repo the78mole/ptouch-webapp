@@ -35,6 +35,7 @@
   ],
   "sideEffects": false,
   "scripts": {
+    "test": "node --test",
     "build:types": "tsc -p .",
     "prepack": "npm run build:types"
   },

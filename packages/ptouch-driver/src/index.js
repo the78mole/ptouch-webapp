@@ -9,9 +9,13 @@
  * @typedef {import("./printer.js").Label} Label
  * @typedef {import("./printer.js").PrinterStatus} PrinterStatus
  * @typedef {import("./printers.js").PrinterModel} PrinterModel
+ * @typedef {import("./media.js").Media} Media
+ * @typedef {import("./media.js").MediaKind} MediaKind
  */
 
 export { PTouchPrinter, PrinterError } from "./printer.js";
 export { ConnectionLostError, WriteTimeoutError } from "./serial.js";
 export { PortOpenError } from "./transport.js";
-export { TAPE_CONFIG, dotsToMm, tapeLength } from "./protocol.js";
+export { MEDIA, TAPE_CONFIG, findMedia, isTube } from "./media.js";
+export { supportsMedia } from "./printers.js";
+export { dotsToMm, tapeLength } from "./protocol.js";
